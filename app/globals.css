@@ -1,26 +1,251 @@
 @import "tailwindcss";
+@import "@heroui/styles";
+@import "@heroui-pro/react/css";
 
+/* ============================================================
+   主题令牌层 —— 所有 HeroUI / HeroUI Pro 组件共用
+   改这里 = 全站生效，后续功能页无需各自配主题
+   ============================================================ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+
+  /* 品牌主色：橙色（白字对比度 4.59:1，满足 WCAG AA） */
+  --accent: oklch(0.58 0.17 45);
+  /* 圆角：全站统一 12px；表单控件同样 12px，不跟随 1.5 倍派生 */
+  --radius: 0.75rem;
+  --field-radius: 0.75rem;
+
+  /* 字重：全站只用 400 / 500 */
+  --font-weight-medium: 500;
+  --font-weight-semibold: 500;
+
+  /* Tabs 选中指示器：默认 segment 是白色，改为橙色底 + 白字 */
+  --segment: oklch(0.58 0.17 45);
+  --segment-foreground: var(--snow);
+
+  /* 分隔线：比 HeroUI 默认的 --border 更轻，落在文字色 6~8% 的观感上 */
+  --hairline: oklch(0.925 0.003 60);
+  /* 统一缓动，只用于颜色与位移的短反馈 */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  /* 中文正文行高与字距：让系统字体在界面里更舒展 */
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+}
+
+/* ============================================================
+   顶部头部栏：HeroUI Pro Navbar + HeroUI Dropdown
+   三段式：左品牌标记 / 菜单居中 / 右坐标系标识
+   ============================================================ */
+
+.app-header-bar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.app-header-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 1.5rem;
+}
+
+/* 品牌标记：产品名待定，先只放扁平色块（20px，圆角 4px） */
+.app-brand-mark {
+  position: absolute;
+  left: 1.5rem;
+  top: 50%;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 0.25rem;
+  background: var(--accent);
+  transform: translateY(-50%);
+}
+
+/* 右侧坐标系标识：技术元信息，静音处理 */
+.app-header-meta {
+  position: absolute;
+  right: 1.5rem;
+  top: 50%;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  transform: translateY(-50%);
+}
+
+.app-nav-content {
+  gap: 0.25rem;
+}
+
+/* 一级菜单项：Pro Navbar.Item 与 Dropdown 触发器共用同一套视觉 */
+.app-nav-item,
+.app-nav-trigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: var(--cursor-interactive);
+  transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+
+.app-nav-item:hover,
+.app-nav-trigger:hover,
+.app-nav-trigger[data-hovered="true"] {
+  background: var(--default);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* 当前项：橙色文字 + 底部 2px 短线（不用浅底药丸，读起来更精确） */
+.app-nav-item[data-current="true"],
+.app-nav-trigger--active {
+  color: var(--accent);
+}
+
+.app-nav-item[data-current="true"]::after,
+.app-nav-trigger--active::after {
+  content: "";
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.125rem;
+  left: 0.75rem;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.app-nav-item:focus-visible,
+.app-nav-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 纯 CSS 下拉三角 */
+.app-caret {
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-left: 0.125rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.15s var(--ease);
+}
+.app-nav-trigger[aria-expanded="true"] .app-caret {
+  transform: rotate(225deg) translateY(-1px);
+}
+
+/* 下拉浮层：HeroUI Dropdown.Popover + Dropdown.Menu */
+.app-nav-popover {
+  min-width: 10rem;
+  padding: 0.25rem;
+  border: 1px solid var(--hairline);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+.app-nav-popover [data-slot="dropdown-menu"] {
+  padding: 0.25rem;
+}
+
+.app-nav-popover [data-slot="menu-item"] {
+  height: 2rem;
+  padding: 0 0.75rem;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--foreground);
+}
+
+.app-nav-popover [data-slot="menu-item"][data-selected="true"] {
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+
+/* 选中 / 聚焦只用颜色表达，不画 focus ring 边框 */
+.app-nav-popover [data-slot="menu-item"]:focus-visible,
+.app-nav-popover [data-slot="menu-item"][data-focus-visible="true"] {
+  box-shadow: none;
+}
+
+.app-nav-popover [data-slot="menu-item"]:focus-visible:not([data-selected="true"]),
+.app-nav-popover [data-slot="menu-item"][data-focus-visible="true"]:not([data-selected="true"]) {
+  background: var(--default);
+}
+
+/* ============================================================
+   地图坐标读数：GIS 工具的签名细节
+   右上角一个静音浮层，跟随鼠标显示 GCJ-02 经纬度
+   ============================================================ */
+
+.app-coord {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--hairline);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* 纯 CSS 十字准星 */
+.app-coord-cross {
+  position: relative;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+}
+.app-coord-cross::before,
+.app-coord-cross::after {
+  content: "";
+  position: absolute;
+  background: var(--accent);
+}
+.app-coord-cross::before {
+  top: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+}
+.app-coord-cross::after {
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  transform: translateY(-50%);
+}
+
+.app-coord-value {
+  letter-spacing: 0.01em;
 }
