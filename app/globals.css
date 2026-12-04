@@ -9,22 +9,31 @@
 :root {
   color-scheme: light;
 
-  /* 品牌主色：橙色（白字对比度 4.59:1，满足 WCAG AA） */
-  --accent: oklch(0.58 0.17 45);
+  /* 主色：HeroUI 默认蓝 oklch(0.6204 0.195 253.83) ≈ #0485F7
+     只做线条与浅底（图形 3:1 达标）；白字落在 3.68:1，不拿来当文字色 */
+  --accent: oklch(0.6204 0.195 253.83);
+  --accent-foreground: var(--snow);
+  /* 蓝色当文字用的加深版 ≈ #1C69BD，白底 5.5:1，给当前项与下拉选中项 */
+  --accent-ink: color-mix(in oklab, var(--accent) 76%, var(--foreground) 24%);
+  /* 地图画布（Canvas）不认 oklch，另给一份 sRGB 值给高德的 Overlay 用 */
+  --accent-solid: #0485f7;
+
   /* 圆角：全站统一 12px；表单控件同样 12px，不跟随 1.5 倍派生 */
   --radius: 0.75rem;
   --field-radius: 0.75rem;
+
+  /* 顶栏高度：HeroUI Pro 的 Navbar 会在自己元素上设同名变量，
+     但 Toast 之类挂在 Navbar 之外的浮层拿不到，所以在这里给个根级默认值 */
+  --navbar-height: 3.5rem;
 
   /* 字重：全站只用 400 / 500 */
   --font-weight-medium: 500;
   --font-weight-semibold: 500;
 
-  /* Tabs 选中指示器：默认 segment 是白色，改为橙色底 + 白字 */
-  --segment: oklch(0.58 0.17 45);
+  /* Tabs 选中指示器：默认 segment 是白色，跟随主色 */
+  --segment: var(--accent);
   --segment-foreground: var(--snow);
 
-  /* 分隔线：比 HeroUI 默认的 --border 更轻，落在文字色 6~8% 的观感上 */
-  --hairline: oklch(0.925 0.003 60);
   /* 统一缓动，只用于颜色与位移的短反馈 */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -34,6 +43,8 @@ html {
 }
 
 body {
+  background: var(--surface);
+  color: var(--foreground);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
   /* 中文正文行高与字距：让系统字体在界面里更舒展 */
@@ -42,210 +53,1944 @@ body {
 }
 
 /* ============================================================
-   顶部头部栏：HeroUI Pro Navbar + HeroUI Dropdown
-   三段式：左品牌标记 / 菜单居中 / 右坐标系标识
+   页面骨架：顶栏 + 内容区
+   顶栏只做导航，内容区按视图切换（首页 / 地图），不抢色
    ============================================================ */
-
-.app-header-bar {
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
   background: var(--surface);
-  border-bottom: 1px solid var(--hairline);
+}
+
+/* 地图视图：容器即定位基准，浮层都挂在这一层里 */
+.map-canvas {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* 首页：只有一句问候，整块内容区留白居中 */
+.app-welcome {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+.app-welcome-text {
+  color: var(--foreground);
+  font-size: 1.5rem;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.5;
+}
+
+/* ============================================================
+   顶部栏：HeroUI Pro Navbar + HeroUI Dropdown
+   导航整组水平居中；栅格两侧留等宽列，将来放品牌或工具不会把导航挤偏
+   ============================================================ */
+.app-header-bar {
+  flex: none;
+  background: var(--surface);
+  border-bottom: 1px solid var(--separator);
 }
 
 .app-header-inner {
-  position: relative;
-  display: flex;
+  display: grid;
+  /* 1fr / auto / 1fr：中间列宽度由导航自身决定，左右各等分剩余空间，
+     所以导航是相对整栏居中，不被两侧内容宽度影响 */
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: center;
-  padding-inline: 1.5rem;
-}
-
-/* 品牌标记：产品名待定，先只放扁平色块（20px，圆角 4px） */
-.app-brand-mark {
-  position: absolute;
-  left: 1.5rem;
-  top: 50%;
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: 0.25rem;
-  background: var(--accent);
-  transform: translateY(-50%);
-}
-
-/* 右侧坐标系标识：技术元信息，静音处理 */
-.app-header-meta {
-  position: absolute;
-  right: 1.5rem;
-  top: 50%;
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-  transform: translateY(-50%);
+  height: var(--navbar-height);
+  padding-inline: 12px;
 }
 
 .app-nav-content {
-  gap: 0.25rem;
-}
-
-/* 一级菜单项：Pro Navbar.Item 与 Dropdown 触发器共用同一套视觉 */
-.app-nav-item,
-.app-nav-trigger {
-  position: relative;
+  grid-column: 2;
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* 一级菜单：沿用 HeroUI 的胶囊语言——圆角药丸、栏内垂直居中，
+   当前项用浅蓝底 + 深蓝字，不用下划线；只调尺寸与配色，不改形态 */
+.app-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   height: 2.25rem;
-  padding: 0 0.75rem;
+  padding: 0 12px;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--muted);
-  font-size: 0.9375rem;
+  font-family: inherit;
+  font-size: 0.875rem;
   font-weight: var(--font-weight-medium);
   line-height: 1;
   white-space: nowrap;
   cursor: var(--cursor-interactive);
-  transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
+  transition: color 0.12s var(--ease), background-color 0.12s var(--ease);
 }
 
-.app-nav-item:hover,
-.app-nav-trigger:hover,
-.app-nav-trigger[data-hovered="true"] {
+.app-nav-item:hover {
+  color: var(--foreground);
+  background: var(--default-soft);
+}
+
+/* 当前项：浅蓝底 + 深蓝字（HeroUI 选中态的常用表达） */
+.app-nav-item[data-current="true"],
+.app-nav-item[data-current="true"]:hover {
+  color: var(--accent-ink);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+
+.app-nav-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius);
+}
+
+/* 地图右上角坐标浮窗：外壳是 HeroUI Card，
+   只覆盖圆角/内边距与方向，底色和浮层阴影留给 Card 的 token；
+   pointer-events: none 让拖拽穿透，浮窗不抢地图的手势 */
+.app-coord-panel.card {
+  position: absolute;
+  /* 上面是底图主题按钮（32 高 + 8 间距），这里下移避让 */
+  top: 56px;
+  right: 16px;
+  z-index: 20;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 14px oklch(0 0 0 / 0.1), 0 1px 3px oklch(0 0 0 / 0.06);
+  pointer-events: none;
+}
+
+/* 准星：lucide Crosshair，标出这是「图上指针位置」而非静态数据 */
+.app-coord-cross.lucide {
+  flex: none;
+  color: color-mix(in oklab, var(--accent) 72%, var(--muted));
+}
+
+.app-coord-value {
+  color: var(--foreground);
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.app-coord-crs {
+  padding-left: 8px;
+  border-left: 1px solid var(--separator);
+  color: var(--muted);
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* ============================================================
+   范围标记工具条：地图底部居中
+   浮层语言与坐标浮窗一致（白面 + 1px 边框 + 一档轻阴影），
+   但这一块要接手势，所以不设 pointer-events: none
+   ============================================================ */
+.app-map-toolbar.toolbar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 20;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 14px oklch(0 0 0 / 0.1), 0 1px 3px oklch(0 0 0 / 0.06);
+  transform: translateX(-50%);
+}
+
+/* 工具按钮：正方 36，圆角 8 与容器 12 构成同心圆角，里面放 18px 图标 */
+.app-map-tool.toggle-button {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border-radius: 0.5rem;
+  color: var(--muted);
+}
+
+.app-map-tool.toggle-button[data-selected="true"],
+.app-map-tool.toggle-button[data-selected="true"]:hover {
+  color: var(--accent-ink);
+}
+
+.app-map-tool.toggle-button[data-focus-visible="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* 分隔线与工具条同高而不是占满，视觉上更轻 */
+.app-map-tool-divider.separator {
+  align-self: center;
+  height: 20px;
+  margin: 0 4px;
+}
+
+.app-map-clear.button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 2.25rem;
+  padding: 0 12px 0 10px;
+  border-radius: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* 操作提示：叠在工具条上方，绘制中才出现；不接手势，免得挡住地图 */
+.app-map-hint {
+  position: absolute;
+  bottom: 68px;
+  left: 50%;
+  z-index: 20;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* 窄屏只留导航与地图，读数整块让位 */
+@media (max-width: 639px) {
+  .app-header-inner {
+    padding-inline: 8px;
+  }
+  .app-nav-item {
+    height: 2rem;
+    padding: 0 10px;
+  }
+  .app-coord-panel.card {
+    top: 8px;
+    right: 8px;
+    gap: 6px;
+    padding: 6px 10px;
+  }
+  .app-coord-value {
+    font-size: 0.6875rem;
+  }
+  .app-map-toolbar.toolbar {
+    /* 窄屏再抬 16px，避免压住高德的 logo 与版权条 */
+    bottom: 24px;
+  }
+  .app-map-hint {
+    bottom: 78px;
+    font-size: 0.6875rem;
+  }
+}
+
+/* ============================================================
+   地图空间 Card：浮在底图左侧
+   左 / 上 / 下 各让 16px、垂直铺满；卡内三段固定 —— 标题、可滚动的树、底部新增
+   ============================================================ */
+.app-space-panel {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 16px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  /* 浮在底图之上，需要一档轻阴影把面和地图分开 */
+  box-shadow: 0 8px 24px oklch(0 0 0 / 0.06);
+}
+
+.app-space-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 8px 6px 16px;
+}
+
+.app-space-title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+}
+
+.app-space-add {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--muted);
+  cursor: var(--cursor-interactive);
+  transition: color 0.12s var(--ease), background-color 0.12s var(--ease);
+}
+.app-space-add:hover:not(:disabled) {
+  color: var(--foreground);
   background: var(--default);
+}
+.app-space-add:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 标题栏右侧：全部显隐 + 新增，两个 28px 图标按钮 */
+.app-space-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.app-space-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 8px 12px;
+}
+
+.app-space-foot {
+  flex: none;
+  padding: 8px;
+  border-top: 1px solid var(--separator);
+}
+
+.app-space-new-layer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 2.25rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.875rem;
+  cursor: var(--cursor-interactive);
+  transition: color 0.12s var(--ease), border-color 0.12s var(--ease),
+    background-color 0.12s var(--ease);
+}
+.app-space-new-layer:hover:not(:disabled) {
+  color: var(--accent-ink);
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--border));
+  background: color-mix(in oklab, var(--accent) 4%, transparent);
+}
+.app-space-new-layer:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 空间行 36 / 图层行 32：行内只有「图标 + 名称 + 计数 + 更多」四段 */
+.app-space-row,
+.app-layer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 2.25rem;
+  padding: 0 8px;
+  border-radius: 0.5rem;
+  cursor: var(--cursor-interactive);
+  user-select: none;
+  transition: background-color 0.12s var(--ease), color 0.12s var(--ease);
+}
+.app-space-row:hover,
+.app-layer-row:hover {
+  background: var(--default);
+}
+/* 当前空间只靠字色与字重，不铺底色——否则会和下方选中的图层叠成两条蓝块 */
+.app-space-row.is-active .app-space-name {
+  color: var(--accent-ink);
+  font-weight: var(--font-weight-medium);
+}
+
+.app-layer-row {
+  height: 2rem;
+}
+.app-layer-row.is-active {
+  background: var(--accent-soft);
+}
+.app-layer-row.is-active .app-space-name {
+  color: var(--accent-ink);
+  font-weight: var(--font-weight-medium);
+}
+.app-layer-row.is-hidden .app-space-name {
+  color: var(--muted);
+  text-decoration: line-through;
+  /* 用文字自身的灰色画删除线：--border 太浅，2x 下几乎看不见 */
+  text-decoration-color: currentColor;
+}
+.app-layer-row.is-hidden .app-layer-dot {
+  opacity: 0.35;
+}
+
+/* 图层比空间缩进 16，形成两级层次 */
+.app-space-layers {
+  padding-left: 16px;
+}
+
+.app-space-chev {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
+}
+
+.app-space-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-space-count {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-space-more-wrap {
+  display: flex;
+  flex: none;
+}
+
+.app-space-more {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+  cursor: var(--cursor-interactive);
+  transition: opacity 0.12s var(--ease), background-color 0.12s var(--ease);
+}
+.app-space-row:hover .app-space-more,
+.app-layer-row:hover .app-space-more,
+.app-space-more:focus-visible {
+  opacity: 1;
+}
+.app-space-more:hover {
+  background: oklch(0 0 0 / 0.06);
   color: var(--foreground);
 }
 
-/* 当前项：橙色文字 + 底部 2px 短线（不用浅底药丸，读起来更精确） */
-.app-nav-item[data-current="true"],
-.app-nav-trigger--active {
-  color: var(--accent);
+.app-layer-eye {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  /* 比正文灰再深一点：让它读起来是「按钮」而不是装饰 */
+  color: color-mix(in oklab, var(--muted) 72%, var(--foreground));
+  cursor: var(--cursor-interactive);
+  transition: color 0.12s var(--ease), background-color 0.12s var(--ease);
+}
+.app-layer-eye:hover {
+  background: oklch(0 0 0 / 0.06);
+  color: var(--foreground);
+}
+.app-layer-row.is-hidden .app-layer-eye {
+  color: color-mix(in oklab, var(--muted) 45%, var(--surface));
 }
 
-.app-nav-item[data-current="true"]::after,
-.app-nav-trigger--active::after {
-  content: "";
+.app-layer-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+}
+
+/* 内联输入：占掉整行，高度与行一致 */
+.app-space-row--input {
+  padding: 0 8px;
+  cursor: default;
+}
+.app-space-row--input:hover {
+  background: transparent;
+}
+.app-space-input {
+  width: 100%;
+  height: 1.75rem;
+  padding: 0 8px;
+  border: 1px solid var(--accent);
+  border-radius: 0.375rem;
+  background: var(--surface);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 0.875rem;
+  outline: none;
+}
+.app-space-input::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+/* 空占位符：虚线框占住内容位，同时就是新增入口 */
+.app-space-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 104px;
+  margin: 8px 0;
+  padding: 16px 12px;
+  border: 1px dashed color-mix(in oklab, var(--border) 70%, var(--muted));
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--default) 40%, var(--surface));
+  text-align: center;
+}
+.app-space-empty--inline {
+  min-height: 88px;
+  padding: 12px;
+}
+.app-space-empty-icon {
+  display: block;
+  color: var(--muted);
+  opacity: 0.55;
+}
+.app-space-empty-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.7;
+}
+.app-space-empty-btn {
+  height: 1.75rem;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--accent-ink);
+  font-family: inherit;
+  font-size: 0.75rem;
+  cursor: var(--cursor-interactive);
+  transition: border-color 0.12s var(--ease), background-color 0.12s var(--ease);
+}
+.app-space-empty-btn:hover {
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--border));
+  background: color-mix(in oklab, var(--accent) 4%, transparent);
+}
+
+/* ============================================================
+   地图面包屑：当前空间 / 当前图层
+   让开左侧 Card、与卡顶边对齐；只是读数，不接手势
+   ============================================================ */
+.app-map-crumb {
   position: absolute;
-  right: 0.75rem;
-  bottom: 0.125rem;
-  left: 0.75rem;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--accent);
+  top: 16px;
+  left: calc(16px + 280px + 8px);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 20rem;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 14px oklch(0 0 0 / 0.1), 0 1px 3px oklch(0 0 0 / 0.06);
+  pointer-events: none;
+}
+.app-map-crumb svg {
+  flex: none;
+  color: var(--muted);
+}
+.app-crumb-space {
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.app-crumb-sep {
+  color: var(--border);
+  font-size: 0.75rem;
+}
+.app-crumb-layer {
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.app-nav-item:focus-visible,
-.app-nav-trigger:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* 纯 CSS 下拉三角 */
-.app-caret {
-  width: 0.375rem;
-  height: 0.375rem;
-  margin-left: 0.125rem;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(45deg) translateY(-2px);
-  transition: transform 0.15s var(--ease);
-}
-.app-nav-trigger[aria-expanded="true"] .app-caret {
-  transform: rotate(225deg) translateY(-1px);
+@media (max-width: 900px) {
+  .app-space-panel {
+    width: 240px;
+  }
+  /* 卡片一收窄，面包屑就没有立足处了 */
+  .app-map-crumb {
+    display: none;
+  }
 }
 
 /* 下拉浮层：HeroUI Dropdown.Popover + Dropdown.Menu */
-.app-nav-popover {
+.app-menu-popover {
   min-width: 10rem;
-  padding: 0.25rem;
-  border: 1px solid var(--hairline);
-  border-radius: 0.625rem;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
   background: var(--surface);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 8px 24px oklch(0 0 0 / 0.07);
 }
 
-.app-nav-popover [data-slot="dropdown-menu"] {
-  padding: 0.25rem;
+.app-menu-popover [data-slot="dropdown-menu"] {
+  padding: 0;
 }
 
-.app-nav-popover [data-slot="menu-item"] {
-  height: 2rem;
-  padding: 0 0.75rem;
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
-  font-weight: 400;
+.app-menu-popover [data-slot="menu-item"] {
+  height: 2.25rem;
+  padding: 0 12px;
+  border-radius: 0.5rem;
   color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: 400;
 }
 
-.app-nav-popover [data-slot="menu-item"][data-selected="true"] {
-  background: color-mix(in oklab, var(--accent) 10%, transparent);
-  color: var(--accent);
+.app-menu-popover [data-slot="menu-item"][data-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+/* 危险项（删除空间 / 删除图层） */
+.app-menu-popover [data-slot="menu-item"].app-menu-danger {
+  color: #c2410c;
+}
+.app-menu-popover [data-slot="menu-item"].app-menu-danger:hover {
+  background: color-mix(in oklab, #c2410c 10%, transparent);
 }
 
 /* 选中 / 聚焦只用颜色表达，不画 focus ring 边框 */
-.app-nav-popover [data-slot="menu-item"]:focus-visible,
-.app-nav-popover [data-slot="menu-item"][data-focus-visible="true"] {
+.app-menu-popover [data-slot="menu-item"]:focus-visible,
+.app-menu-popover [data-slot="menu-item"][data-focus-visible="true"] {
   box-shadow: none;
 }
 
-.app-nav-popover [data-slot="menu-item"]:focus-visible:not([data-selected="true"]),
-.app-nav-popover [data-slot="menu-item"][data-focus-visible="true"]:not([data-selected="true"]) {
+.app-menu-popover [data-slot="menu-item"]:focus-visible:not([data-selected="true"]),
+.app-menu-popover [data-slot="menu-item"][data-focus-visible="true"]:not([data-selected="true"]) {
   background: var(--default);
 }
 
 /* ============================================================
-   地图坐标读数：GIS 工具的签名细节
-   右上角一个静音浮层，跟随鼠标显示 GCJ-02 经纬度
+   地图状态层：加载中与失败，同一处静音呈现
    ============================================================ */
-
-.app-coord {
+.app-map-state {
   position: absolute;
-  top: 1rem;
-  right: 1rem;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 1.75rem;
-  padding: 0 0.5rem;
-  border: 1px solid var(--hairline);
-  border-radius: 0.5rem;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--background);
+}
+
+.app-map-state-label {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.app-map-error {
+  width: 100%;
+  max-width: 24rem;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.app-map-error-title {
   color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+}
+
+.app-map-error-code {
+  display: block;
+  margin-top: 8px;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.6875rem;
+  line-height: 1.7;
+  word-break: break-word;
+}
+
+.app-map-error-hint {
+  margin-top: 12px;
+  color: var(--muted);
   font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
+  line-height: 1.7;
+}
+
+/* ============================================================
+   请求提示 Toast：顶部居中
+   和地图底部那条 .app-map-hint 不是一回事：这里只报接口错误，
+   白底卡片 + 轻阴影，压在顶栏之下、图层面板之上
+   ============================================================ */
+.app-toast-host {
+  position: fixed;
+  top: calc(var(--navbar-height) + 12px);
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  max-width: min(92vw, 420px);
+  transform: translateX(-50%);
+  /* 容器不吃事件，只有提示条本身可点（点一下关闭） */
   pointer-events: none;
 }
 
-/* 纯 CSS 十字准星 */
-.app-coord-cross {
-  position: relative;
-  flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
-}
-.app-coord-cross::before,
-.app-coord-cross::after {
-  content: "";
-  position: absolute;
-  background: var(--accent);
-}
-.app-coord-cross::before {
-  top: 0;
-  left: 50%;
-  width: 1px;
-  transform: translateX(-50%);
-}
-.app-coord-cross::after {
-  top: 50%;
-  left: 0;
-  width: 100%;
-  height: 1px;
-  transform: translateY(-50%);
+.app-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 24px oklch(0 0 0 / 0.08);
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  pointer-events: auto;
+  cursor: var(--cursor-interactive);
+  animation: app-toast-in 0.16s var(--ease);
 }
 
-.app-coord-value {
-  letter-spacing: 0.01em;
+.app-toast-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.app-toast--success .app-toast-icon {
+  color: var(--success);
+}
+.app-toast--warning .app-toast-icon {
+  color: var(--warning);
+}
+.app-toast--error .app-toast-icon {
+  color: var(--danger);
+}
+
+.app-toast-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.app-toast-content {
+  font-weight: var(--font-weight-medium);
+}
+
+.app-toast-desc {
+  color: var(--muted);
+  font-size: 0.75rem;
+  word-break: break-word;
+}
+
+@keyframes app-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-toast {
+    animation: none;
+  }
+}
+
+/* ============================================================
+   顶栏账号区（栅格右侧列）
+   游客是一个描边按钮；登录后是头像 + 昵称 + 下拉菜单
+   ============================================================ */
+.app-header-account {
+  grid-column: 3;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.app-login-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 2rem;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color 0.12s var(--ease), border-color 0.12s var(--ease);
+}
+
+.app-login-btn:hover {
+  background: var(--default-soft);
+}
+
+.app-login-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.app-account {
+  position: relative;
+}
+
+.app-account-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 2rem;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color 0.12s var(--ease);
+}
+
+.app-account-trigger:hover {
+  background: var(--default-soft);
+}
+
+.app-account-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.app-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 16%, transparent);
+  color: var(--accent-ink);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-medium);
+}
+
+.app-avatar--lg {
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 0.875rem;
+}
+
+.app-account-name {
+  max-width: 8em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-account-menu {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: 0;
+  z-index: 40;
+  width: 232px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.1), 0 2px 6px rgb(0 0 0 / 0.06);
+  animation: app-account-in 0.14s var(--ease);
+}
+
+@keyframes app-account-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.app-account-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+}
+
+.app-account-meta {
+  min-width: 0;
+}
+
+.app-account-fullname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
+}
+
+.app-account-email {
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.app-account-sep {
+  height: 1px;
+  margin: 6px 2px;
+  background: var(--border);
+}
+
+.app-account-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s var(--ease);
+}
+
+.app-account-item:hover {
+  background: var(--default-soft);
+}
+
+.app-account-item--danger {
+  color: var(--danger);
+}
+
+/* ============================================================
+   登录 / 注册弹窗
+   ============================================================ */
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(17 24 39 / 0.32);
+}
+
+.auth-dialog {
+  position: relative;
+  width: 400px;
+  max-width: 100%;
+  padding: 24px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.18);
+}
+
+.auth-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 0.12s var(--ease), color 0.12s var(--ease);
+}
+
+.auth-close:hover:not(:disabled) {
+  background: var(--default-soft);
+  color: var(--foreground);
+}
+
+.auth-close:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.auth-title {
+  margin: 0 0 20px;
+  font-size: 1.25rem;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
+}
+
+.auth-form {
+  display: grid;
+  gap: 16px;
+}
+
+.auth-field {
+  display: grid;
+  gap: 6px;
+}
+
+.auth-label {
+  font-size: 0.875rem;
+  color: var(--foreground);
+}
+
+.auth-input {
+  width: 100%;
+  height: 2.5rem;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  outline: 0;
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+
+.auth-input::placeholder {
+  color: var(--muted);
+}
+
+.auth-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 14%, transparent);
+}
+
+.auth-input:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.auth-input-wrap {
+  position: relative;
+}
+
+.auth-input-wrap .auth-input {
+  padding-right: 40px;
+}
+
+.auth-eye {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color 0.12s var(--ease);
+}
+
+.auth-eye:hover:not(:disabled) {
+  color: var(--foreground);
+}
+
+.auth-eye:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.auth-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--danger) 8%, transparent);
+  color: var(--danger);
+  font-size: 0.75rem;
+}
+
+.auth-error svg {
+  flex: none;
+}
+
+.auth-submit {
+  height: 2.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--snow);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: filter 0.12s var(--ease);
+}
+
+.auth-submit:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+.auth-submit:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.auth-foot {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.auth-link {
+  padding: 0 0 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.auth-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.auth-link:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+@media (max-width: 640px) {
+  .auth-dialog {
+    width: 100%;
+    padding: 20px;
+  }
+}
+
+/* ============================================================
+   热力图页：入口按钮 + 导入 / 数据两态面板
+   浮层语言与地图空间面板一致（白面 + 1px 边框 + 一档轻阴影）
+   ============================================================ */
+.app-heat-entry {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 2.25rem;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 14px oklch(0 0 0 / 0.08);
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease),
+    box-shadow 0.15s var(--ease);
+}
+
+.app-heat-entry:hover {
+  border-color: color-mix(in oklab, var(--border) 60%, var(--foreground) 14%);
+  box-shadow: 0 6px 18px oklch(0 0 0 / 0.1);
+}
+
+.app-heat-entry svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
+.app-heat-entry.is-primary {
+  border-color: transparent;
+  background: var(--accent);
+  box-shadow: 0 4px 14px color-mix(in oklab, var(--accent) 32%, transparent);
+  color: var(--snow);
+}
+
+.app-heat-entry.is-primary:hover {
+  background: color-mix(in oklab, var(--accent) 88%, #000);
+}
+
+.app-heat-entry.is-primary svg {
+  color: var(--snow);
+}
+
+.app-heat-entry-badge {
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--default);
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.125rem;
+  text-align: center;
+}
+
+.app-heat-panel {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  max-height: calc(100% - 32px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 24px oklch(0 0 0 / 0.06);
+  animation: app-heat-panel-in 0.18s var(--ease);
+}
+
+@keyframes app-heat-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.app-heat-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.app-heat-title {
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+}
+
+.app-heat-count {
+  height: 1.125rem;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--default);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.125rem;
+  white-space: nowrap;
+}
+
+.app-heat-gap {
+  flex: 1;
+}
+
+.app-heat-icon {
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.app-heat-icon:hover {
+  background: var(--default);
+  color: var(--foreground);
+}
+
+.app-heat-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.app-heat-body {
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---------- 导入态 ---------- */
+.app-heat-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 16px 12px 14px;
+  border: 1px dashed #d6d6dc;
+  border-radius: var(--radius);
+  background: #fcfcfd;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+
+.app-heat-drop:hover,
+.app-heat-drop.is-over {
+  border-color: color-mix(in oklab, var(--accent) 55%, #fff);
+  background: color-mix(in oklab, var(--accent) 4%, #fff);
+}
+
+.app-heat-drop.is-busy {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.app-heat-drop-icon {
+  width: 22px;
+  height: 22px;
+  margin-bottom: 6px;
+  color: var(--muted);
+}
+
+.app-heat-drop:hover .app-heat-drop-icon {
+  color: var(--accent);
+}
+
+.app-heat-drop-title {
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-medium);
+}
+
+.app-heat-drop-sub {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.app-heat-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.app-heat-foot-tip {
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-heat-tpl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 1.5rem;
+  margin-right: -6px;
+  padding: 0 6px;
+  border-radius: 0.375rem;
+  color: var(--accent-ink);
+  font-size: 0.75rem;
+}
+
+.app-heat-tpl:hover {
+  background: color-mix(in oklab, var(--accent) 8%, #fff);
+}
+
+.app-heat-tpl svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---------- 数据态 ---------- */
+.app-heat-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+.app-heat-file-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 34px;
+  border: 1px solid #cdebd9;
+  border-radius: 0.375rem;
+  background: #e8f6ee;
+  color: #15803d;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.app-heat-file-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-heat-file-name {
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-heat-file-sub {
+  margin-top: 1px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-heat-act {
+  flex: none;
+  height: 1.5rem;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.app-heat-act:hover {
+  background: var(--default);
+  color: var(--accent-ink);
+}
+
+.app-heat-del {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.app-heat-del:hover {
+  background: var(--default);
+  color: var(--foreground);
+}
+
+.app-heat-del svg {
+  width: 14px;
+  height: 14px;
+}
+
+.app-heat-sep {
+  height: 1px;
+  margin: 12px 0;
+  background: var(--border);
+}
+
+.app-heat-group {
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+}
+
+.app-heat-field + .app-heat-field {
+  margin-top: 14px;
+}
+
+.app-heat-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+
+.app-heat-field-label {
+  color: var(--foreground);
+  font-size: 0.8125rem;
+}
+
+.app-heat-field-val {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-heat-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: #e9e9ee;
+  outline: none;
+  cursor: pointer;
+}
+
+.app-heat-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px oklch(0 0 0 / 0.16);
+  cursor: grab;
+}
+
+.app-heat-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px oklch(0 0 0 / 0.16);
+  cursor: grab;
+}
+
+.app-heat-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  margin-bottom: 10px;
+  padding: 3px;
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+
+.app-heat-tab {
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition:
+    background-color 0.15s var(--ease),
+    color 0.15s var(--ease);
+}
+
+.app-heat-tab:hover {
+  color: var(--foreground);
+}
+
+.app-heat-tab.is-on {
+  background: var(--surface, #fff);
+  color: var(--accent-ink);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+.app-heat-files {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 168px;
+  overflow-y: auto;
+  margin: -2px -4px;
+  padding: 2px 4px;
+}
+
+.app-heat-files.is-over {
+  outline: 1px dashed var(--accent);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+
+.app-heat-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  border-radius: 0.5rem;
+  transition: background-color 0.15s var(--ease);
+}
+
+.app-heat-item:hover {
+  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+}
+
+.app-heat-item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-heat-item-name {
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-heat-item-sub {
+  color: var(--muted);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+
+.app-heat-eye {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    color 0.15s var(--ease),
+    background-color 0.15s var(--ease);
+}
+
+.app-heat-eye:hover {
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  color: var(--accent-ink);
+}
+
+.app-heat-eye.is-off {
+  color: color-mix(in oklab, var(--muted) 45%, transparent);
+}
+
+.app-heat-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  margin-top: 8px;
+  border: 1px dashed var(--border);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition:
+    border-color 0.15s var(--ease),
+    color 0.15s var(--ease);
+}
+
+.app-heat-add:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.app-heat-add:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.app-heat-shapes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.app-heat-hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+
+.app-heat-shape {
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition:
+    border-color 0.15s var(--ease),
+    background-color 0.15s var(--ease),
+    color 0.15s var(--ease);
+}
+
+.app-heat-shape:hover {
+  border-color: var(--accent);
+}
+
+.app-heat-shape.is-on {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+
+.app-heat-ramps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.app-heat-ramp {
+  position: relative;
+  width: 100%;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+
+.app-heat-ramp.is-on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 16%, transparent);
+}
+
+.app-heat-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-heat-legend-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+}
+
+.app-heat-legend-txt {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+
+/* 地图中央的空态提示：不接手势，别挡地图 */
+.app-heat-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px 26px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--surface) 86%, transparent);
+  box-shadow: 0 4px 18px oklch(0 0 0 / 0.06);
+  text-align: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  backdrop-filter: blur(3px);
+}
+
+.app-heat-empty-title {
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+}
+
+.app-heat-empty-sub {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 900px) {
+  .app-heat-panel {
+    width: calc(100% - 32px);
+    max-height: 52%;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-heat-panel {
+    max-height: 48%;
+  }
+  .app-heat-empty {
+    padding: 14px 18px;
+  }
+}
+
+/* ---- 底图主题选择器 ---- */
+
+.app-theme {
+  /* 挂在 .map-canvas 里，地图右上角 */
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 22;
+}
+
+.app-theme-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 2rem;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+
+.app-theme-trigger:hover {
+  background: var(--default-soft);
+}
+
+.app-theme-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.app-theme-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  gap: 2px;
+  width: 168px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.12);
+}
+
+.app-theme-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-theme-item:hover {
+  background: var(--default-soft);
+}
+
+.app-theme-item.is-on {
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+
+.app-theme-swatch {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.app-theme-label {
+  flex: 1;
+}
+
+@media (max-width: 640px) {
+  .app-theme {
+    top: 8px;
+    right: 8px;
+  }
+
+  .app-theme-name {
+    display: none;
+  }
+
+  .app-theme-trigger {
+    padding: 0 8px;
+  }
+
+  .app-coord-panel.card {
+    top: 48px;
+    right: 8px;
+  }
 }

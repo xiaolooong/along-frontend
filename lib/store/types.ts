@@ -1,0 +1,62 @@
+import type { MapFeature } from "@/types/map-feature";
+import type { MapLayer, MapSpace } from "@/types/map-space";
+
+/**
+ * 地图数据的仓储接口。
+ *
+ * 页面只认这个接口，不关心数据落在浏览器还是数据库：
+ * 游客走 localStore（localStorage），已登录走 remoteStore（/api/map/*）。
+ * 两种实现的返回值形状完全一致，所以 UI 代码一行都不用分叉。
+ */
+
+/** 存到哪儿 */
+export type StoreMode = "local" | "remote";
+
+/**
+ * 游客能建几个地图空间。
+ *
+ * 未登录的数据只活在浏览器里，跨不了设备也备份不了，所以只给一个空间试手；
+ * 想继续建就得登录。上限只拦「新增」，已经存在的草稿（含历史上建多的）照常读取。
+ */
+export const GUEST_SPACE_LIMIT = 1;
+
+/** 游客每个空间最多几个图层 */
+export const GUEST_LAYER_LIMIT = 3;
+
+/** 游客每个图层最多几个要素（点 / 线 / 面合计） */
+export const GUEST_FEATURE_LIMIT = 5;
+
+/** 新建要素时传的东西：去掉 id，也不带图层注入的 color */
+export type NewFeature =
+  | { kind: "point"; coord: [number, number] }
+  | { kind: "line" | "area"; path: [number, number][] };
+
+export interface MapStore {
+  readonly mode: StoreMode;
+
+  /** 一次性取回全部空间，含图层与要素 */
+  load(): Promise<MapSpace[]>;
+
+  createSpace(name: string): Promise<MapSpace>;
+  renameSpace(id: string, name: string): Promise<void>;
+  deleteSpace(id: string): Promise<void>;
+
+  /** color 不传时按空间内已有图层数轮转色板 */
+  createLayer(spaceId: string, name: string, color?: string): Promise<MapLayer>;
+  renameLayer(id: string, name: string): Promise<void>;
+  setLayerVisible(id: string, visible: boolean): Promise<void>;
+  /** 整个空间批量显隐 */
+  setLayersVisible(spaceId: string, visible: boolean): Promise<void>;
+  deleteLayer(id: string): Promise<void>;
+  /** 清空图层里的要素，保留图层本身 */
+  clearLayer(id: string): Promise<void>;
+
+  createFeature(layerId: string, feature: NewFeature): Promise<MapFeature>;
+}
+
+/** 把带 id 的要素还原成「要画的东西」，用于再次提交 */
+export function toNewFeature(feature: MapFeature): NewFeature {
+  return feature.kind === "point"
+    ? { kind: "point", coord: feature.coord }
+    : { kind: feature.kind, path: feature.path };
+}

@@ -7,23 +7,39 @@ export interface AMapMouseEvent {
   lnglat?: AMapLngLat;
 }
 
+/** 所有覆盖物的公共能力：挂到地图上 / 从地图上摘掉 */
+export interface AMapOverlay {
+  setMap: (map: unknown) => void;
+}
+
+/** 线、面这类需要整体换路径的覆盖物 */
+export interface AMapShape extends AMapOverlay {
+  setPath: (path: [number, number][]) => void;
+}
+
 export interface AMapMapInstance {
   destroy: () => void;
   setZoom: (zoom: number) => void;
   setCenter: (center: [number, number]) => void;
   getZoom: () => number;
   resize?: () => void;
+  /** 运行时切换底图主题，不必重建地图 */
+  setMapStyle?: (style: string) => void;
+  /** 未选择工具时地图的默认光标，绘制时切成十字准星 */
+  setDefaultCursor?: (cursor: string) => void;
+  add: (overlay: AMapOverlay) => void;
+  remove: (overlay: AMapOverlay) => void;
+  /**
+   * 把视野调整到给定范围。
+   * avoid 是四边留白（顺序 [上, 下, 左, 右]，高德文档写作 [上,右,下,左]，以实测为准）。
+   */
+  setBounds?: (
+    bounds: unknown,
+    immediately?: boolean,
+    avoid?: [number, number, number, number],
+  ) => void;
+  /** 容器内像素 → 经纬度；绘制走原生 click 时用它换算 */
+  containerToLngLat?: (pixel: [number, number]) => AMapLngLat | null;
   on: (event: string, handler: (e: AMapMouseEvent) => void) => void;
   off: (event: string, handler: (e: AMapMouseEvent) => void) => void;
-}
-
-interface AMapNamespace {
-  Map: new (container: HTMLElement, options: Record<string, unknown>) => AMapMapInstance;
-}
-
-declare global {
-  interface Window {
-    AMap?: AMapNamespace;
-    _AMapSecurityConfig?: { securityJsCode: string };
-  }
 }
