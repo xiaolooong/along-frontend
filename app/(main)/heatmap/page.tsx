@@ -1,21 +1,9 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import { useRouter } from "next/navigation";
-import LoginDialog from "@/components/auth/LoginDialog";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import HeatMapCanvas from "@/components/heatmap/HeatMapCanvas";
 import HeatPanel, { HeatEntry } from "@/components/heatmap/HeatPanel";
-import MapHeader, { type MenuKey } from "@/components/map/MapHeader";
 import MapThemePicker from "@/components/map/MapThemePicker";
-import { authApi } from "@/lib/api/auth";
-import { clearSession, getSession, subscribeSession } from "@/lib/auth";
 import {
   parseHeatFile,
   type HeatDataset,
@@ -37,11 +25,6 @@ const EMPTY_POINTS: HeatPoint[] = [];
 const EMPTY_LINKS: HeatLink[] = [];
 
 export default function HeatmapPage() {
-  const router = useRouter();
-
-  const session = useSyncExternalStore(subscribeSession, getSession, () => null);
-  const [loginOpen, setLoginOpen] = useState(false);
-
   // 面板默认收起，左上角只留入口按钮
   const [panelOpen, setPanelOpen] = useState(false);
   // 两种数据类型：单点（热力/蜂窝/网格/棱柱）与来回（飞线）
@@ -201,111 +184,84 @@ export default function HeatmapPage() {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [panelOpen]);
 
-  const changeMenu = (key: MenuKey) => {
-    if (key === "heatmap") return;
-    router.push(key === "map" ? "/?view=map" : "/");
-  };
-
-  const logout = () => {
-    void authApi
-      .logout()
-      .catch(() => undefined)
-      .finally(() => {
-        clearSession();
-        showMessage("info", "已退出登录");
-      });
-  };
-
   const hasData = modeDatasets.length > 0;
 
   return (
-    <div className="app-shell">
-      <MapHeader
-        active="heatmap"
-        onChange={changeMenu}
-        session={session}
-        onLogin={() => setLoginOpen(true)}
-        onLogout={logout}
+    <div className="map-canvas">
+    <HeatMapCanvas
+      points={points}
+      links={links}
+      fitKey={fitKey}
+      shape={shape}
+      radius={radius}
+      opacity={opacity}
+      height={height}
+      ramp={ramp}
+    />
+
+    {/* 底图主题：地图右上角 */}
+    <MapThemePicker />
+
+    {!panelOpen ? (
+      <HeatEntry
+        hasData={hasData}
+        count={visibleCount}
+        unit={mode === "link" ? " 条" : " 点"}
+        label={mode === "link" ? "飞线数据" : "热力数据"}
+        onClick={() => setPanelOpen(true)}
       />
+    ) : null}
 
-      <div className="map-canvas">
-        <HeatMapCanvas
-          points={points}
-          links={links}
-          fitKey={fitKey}
-          shape={shape}
-          radius={radius}
-          opacity={opacity}
-          height={height}
-          ramp={ramp}
-        />
+    {panelOpen ? (
+      <HeatPanel
+        mode={mode}
+        datasets={modeDatasets}
+        visibleIds={visibleIds}
+        visibleCount={visibleCount}
+        shapeKeys={modeShapeKeys}
+        busy={busy}
+        shape={shape}
+        radius={radius}
+        opacity={opacity}
+        height={height}
+        ramp={ramp}
+        onClose={() => setPanelOpen(false)}
+        onMode={changeMode}
+        onAdd={pick}
+        onToggle={toggle}
+        onRemove={remove}
+        onShape={changeShape}
+        onRadius={setRadius}
+        onOpacity={setOpacity}
+        onHeight={setHeight}
+        onRamp={setRamp}
+        onFiles={(files) => void importFiles(files)}
+      />
+    ) : null}
 
-        {/* 底图主题：地图右上角 */}
-        <MapThemePicker />
-
-        {!panelOpen ? (
-          <HeatEntry
-            hasData={hasData}
-            count={visibleCount}
-            unit={mode === "link" ? " 条" : " 点"}
-            label={mode === "link" ? "飞线数据" : "热力数据"}
-            onClick={() => setPanelOpen(true)}
-          />
-        ) : null}
-
-        {panelOpen ? (
-          <HeatPanel
-            mode={mode}
-            datasets={modeDatasets}
-            visibleIds={visibleIds}
-            visibleCount={visibleCount}
-            shapeKeys={modeShapeKeys}
-            busy={busy}
-            shape={shape}
-            radius={radius}
-            opacity={opacity}
-            height={height}
-            ramp={ramp}
-            onClose={() => setPanelOpen(false)}
-            onMode={changeMode}
-            onAdd={pick}
-            onToggle={toggle}
-            onRemove={remove}
-            onShape={changeShape}
-            onRadius={setRadius}
-            onOpacity={setOpacity}
-            onHeight={setHeight}
-            onRamp={setRamp}
-            onFiles={(files) => void importFiles(files)}
-          />
-        ) : null}
-
-        {!hasData && !panelOpen ? (
-          <div className="app-heat-empty">
-            <div className="app-heat-empty-title">
-              {mode === "link" ? "上传起终点数据后生成飞线" : "上传 Excel 后生成热力图"}
-            </div>
-            <div className="app-heat-empty-sub">
-              支持 .xlsx，单个不超过 5 MB，可一次选多个
-            </div>
-          </div>
-        ) : null}
-
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".xlsx"
-          multiple
-          hidden
-          onChange={(event) => {
-            const files = Array.from(event.target.files ?? []);
-            event.target.value = "";
-            if (files.length) void importFiles(files);
-          }}
-        />
+    {!hasData && !panelOpen ? (
+      <div className="app-heat-empty">
+        <div className="app-heat-empty-title">
+          {mode === "link" ? "上传起终点数据后生成飞线" : "上传 Excel 后生成热力图"}
+        </div>
+        <div className="app-heat-empty-sub">
+          支持 .xlsx，单个不超过 5 MB，可一次选多个
+        </div>
       </div>
+    ) : null}
 
-      <LoginDialog open={loginOpen} onClose={() => setLoginOpen(false)} />
+    <input
+      ref={fileRef}
+      type="file"
+      accept=".xlsx"
+      multiple
+      hidden
+      onChange={(event) => {
+        const files = Array.from(event.target.files ?? []);
+        event.target.value = "";
+        if (files.length) void importFiles(files);
+      }}
+    />
     </div>
   );
 }

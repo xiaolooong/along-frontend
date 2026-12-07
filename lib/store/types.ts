@@ -52,6 +52,10 @@ export interface MapStore {
   clearLayer(id: string): Promise<void>;
 
   createFeature(layerId: string, feature: NewFeature): Promise<MapFeature>;
+  /** 改已存在要素的几何；kind 不变 */
+  updateFeature(id: string, feature: NewFeature): Promise<void>;
+  /** 删掉单个要素（清空整层用 clearLayer） */
+  deleteFeature(id: string): Promise<void>;
 }
 
 /** 把带 id 的要素还原成「要画的东西」，用于再次提交 */

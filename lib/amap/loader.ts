@@ -99,6 +99,43 @@ const AMAP_CALLBACK = "__amapOnReady";
 const AMAP_TIMEOUT = 12000;
 const LOCA_TIMEOUT = 15000;
 
+const GL_TYPES = new Set(["webgl", "webgl2", "experimental-webgl"]);
+let capturePatched = false;
+
+/**
+ * 让页面上所有 WebGL 画布可被截图。
+ *
+ * 高德 2.0 的底图、Loca 的图层都是 WebGL 画的。默认 preserveDrawingBuffer=false，
+ * 浏览器合成完这一帧就把绘图缓冲清掉，此时 canvas.toDataURL() / html2canvas
+ * 只能拿到空白图。高德自己的 `WebGLParams` 只作用于它的渲染器，Loca 自建的
+ * context 不读那个参数，所以只能在 SDK 注入前把 getContext 包一层，给
+ * webgl / webgl2 都补上该标志。
+ *
+ * 代价是每帧保留绘制缓冲（显存略升），对本项目一张地图可忽略。
+ * 必须在 loadAmap 之前调用，context 建好后再补就没用了。
+ */
+export function enableCanvasCapture() {
+  if (capturePatched || typeof window === "undefined") return;
+  capturePatched = true;
+
+  const proto = HTMLCanvasElement.prototype;
+  const origin = proto.getContext as unknown as (
+    type: string,
+    attrs?: Record<string, unknown>,
+  ) => unknown;
+
+  proto.getContext = function (
+    this: HTMLCanvasElement,
+    type: string,
+    attrs?: Record<string, unknown>,
+  ) {
+    if (GL_TYPES.has(type)) {
+      return origin.call(this, type, { ...attrs, preserveDrawingBuffer: true });
+    }
+    return origin.call(this, type, attrs);
+  } as unknown as typeof proto.getContext;
+}
+
 let sdkPromise: Promise<AmapSdk> | null = null;
 let locaPromise: Promise<LocaSdk> | null = null;
 
@@ -106,6 +143,9 @@ const keyParam = () => (HAS_AMAP_KEY ? encodeURIComponent(RAW_KEY as string) : "
 
 /** 拉起 JS API；同一个页面生命周期内只加载一次，失败会清空缓存允许重试 */
 export function loadAmap(): Promise<AmapSdk> {
+  // 截图用的 WebGL 补丁要先于任何 context 创建
+  enableCanvasCapture();
+
   if (sdkPromise) return sdkPromise;
 
   sdkPromise = new Promise<AmapSdk>((resolve, reject) => {

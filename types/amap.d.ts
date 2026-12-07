@@ -19,6 +19,8 @@ export interface AMapShape extends AMapOverlay {
 
 export interface AMapMapInstance {
   destroy: () => void;
+  /** 地图容器 DOM；截图插件由它取宽高 */
+  getContainer?: () => HTMLElement;
   setZoom: (zoom: number) => void;
   setCenter: (center: [number, number]) => void;
   getZoom: () => number;

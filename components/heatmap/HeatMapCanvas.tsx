@@ -1,14 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { AMapMapInstance } from "@/types/amap";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Camera, LoaderCircle } from "lucide-react";
 import type { HeatLink, HeatPoint } from "@/lib/heat/excel";
-import { HEAT_RAMPS, type HeatRampKey } from "@/lib/heat/ramp";import {
-  DEFAULT_MAP_THEME,
-  getMapTheme,
-  mapStyleOf,
-  subscribeMapTheme,
-} from "@/lib/map-theme";
+import { HEAT_RAMPS, type HeatRampKey } from "@/lib/heat/ramp";
 
 import {
   gradientToColors,
@@ -16,16 +11,15 @@ import {
   type HeatShape,
 } from "@/lib/heat/shape";
 import {
-  AMAP_KEY_MISSING,
-  HAS_AMAP_KEY,
-  loadAmap,
   loadLoca,
-  type AmapSdk,
   type LocaContainer,
   type LocaGeoJsonSource,
   type LocaLayer,
   type LocaSdk,
 } from "@/lib/amap/loader";
+import { useAmapInstance } from "@/lib/amap/use-amap-instance";
+import { showMessage } from "@/lib/toast";
+import { downloadMapPng } from "@/lib/heat/snapshot";
 
 
 
@@ -34,7 +28,14 @@ import {
 const DEFAULT_CENTER: [number, number] = [116.397, 39.909];
 const DEFAULT_ZOOM = 11;
 
-type Status = "loading" | "ready" | "error";
+/** 导出文件名用的时间戳：yu20261205-233000 这种，按本地时区 */
+function stamp() {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(
+    d.getHours(),
+  )}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+}
 
 /** Loca 的取数函数；提到模块级，避免每次渲染换新引用触发重算 */
 const readCount = (_index: number, feature: { properties?: { count?: number } }) =>
@@ -116,9 +117,6 @@ export default function HeatMapCanvas({
   height,
   ramp,
 }: HeatMapCanvasProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<AMapMapInstance | null>(null);
-  const amapRef = useRef<AmapSdk | null>(null);
   const locaSdkRef = useRef<LocaSdk | null>(null);
   const locaRef = useRef<LocaContainer | null>(null);
   const layerRef = useRef<LocaLayer | null>(null);
@@ -128,26 +126,19 @@ export default function HeatMapCanvas({
   const shapeRef = useRef<HeatShape | null>(null);
   const fittedRef = useRef<string | null>(null);
 
-  const [status, setStatus] = useState<Status>(HAS_AMAP_KEY ? "loading" : "error");
-
-  // 底图主题是全局偏好，顶栏实时切换。
-  // 建图回调里要拿当前值，所以另存一份 ref。
-  const theme = useSyncExternalStore(
-    subscribeMapTheme,
-    getMapTheme,
-    () => DEFAULT_MAP_THEME,
-  );
-  const themeRef = useRef(theme);
+  // Loca 容器建好才算能画图层；地图本身的状态由 hook 给
+  const [locaReady, setLocaReady] = useState(false);
+  const [locaError, setLocaError] = useState("");
+  // loadLoca 是异步的，回调里要能判断组件是否已卸载。
+  // 必须在 effect 里重新置 true：dev 的 StrictMode 会挂载两次，
+  // 只在初始化时置 true 的话，第二次挂载里 ref 仍是 false，Loca 永远不 ready。
+  const aliveRef = useRef(true);
   useEffect(() => {
-    themeRef.current = theme;
-  }, [theme]);
-
-  // 主题变了就调 setMapStyle，不重建地图
-  useEffect(() => {
-    mapRef.current?.setMapStyle?.(mapStyleOf(theme));
-  }, [theme]);
-  const [errorMsg, setErrorMsg] = useState(HAS_AMAP_KEY ? "" : AMAP_KEY_MISSING);
-  const [ready, setReady] = useState(false);
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
 
   const heatMax = useMemo(
     () => points.reduce((max, point) => Math.max(max, point.count), 0),
@@ -344,81 +335,45 @@ export default function HeatMapCanvas({
     styleRef.current = style;
   }, [style]);
 
-  useEffect(() => {
-    if (!HAS_AMAP_KEY) return;
-    let disposed = false;
-    let observer: ResizeObserver | null = null;
-    let fallback: ReturnType<typeof setTimeout> | null = null;
-
-    Promise.all([loadAmap(), loadLoca()])
-      .then(([AMap, Loca]) => {
-        if (disposed) return;
-        const el = containerRef.current;
-        if (!el) return;
-
-        amapRef.current = AMap;
-        locaSdkRef.current = Loca;
-
-        // 容器为 0 尺寸时高德会兜底成 500×255 且不再修正，必须等布局就绪再建
-        const create = (force: boolean) => {
-          if (disposed || mapRef.current) return;
-          if (!force && (el.clientWidth === 0 || el.clientHeight === 0)) return;
-
-          const map = new AMap.Map(el, {
-            zoom: DEFAULT_ZOOM,
-            center: DEFAULT_CENTER,
-            mapStyle: mapStyleOf(themeRef.current),
-            // 3D 才能让 height 生效；pitch 0 保证默认仍是正俯视，
-            // 用户自己拖动才会倾斜，不拖和 2D 看起来一样
-            viewMode: "3D",
-            pitch: 0,
-            rotateEnable: true,
-            resizeEnable: true,
-            doubleClickZoom: true,
-          });
-          mapRef.current = map;
-
-          const loca = new Loca.Container({ map });
-          locaRef.current = loca;
+  // 地图实例由 hook 统一创建：拉 SDK、等容器尺寸、跟随 resize、切底图主题。
+  // Loca 依赖 JS API，所以等地图就绪后再叠上去。
+  const { containerRef, mapRef, amapRef, status, errorMsg } = useAmapInstance({
+    center: DEFAULT_CENTER,
+    zoom: DEFAULT_ZOOM,
+    mapOptions: {
+      // 3D 才能让 height 生效；pitch 0 保证默认仍是正俯视，
+      // 用户自己拖动才会倾斜，不拖和 2D 看起来一样
+      viewMode: "3D",
+      pitch: 0,
+      rotateEnable: true,
+      doubleClickZoom: true,
+      // 截图前置条件：不保留绘图缓冲，导出的画布就是一片空白。
+      // loader 里的 enableCanvasCapture 另外兜住了 Loca 自建的 context
+      WebGLParams: { preserveDrawingBuffer: true },
+    },
+    onReady: (map) => {
+      loadLoca()
+        .then((Loca) => {
+          if (!aliveRef.current) return;
+          locaSdkRef.current = Loca;
           // 图层延迟到有数据时再建。Loca 的图层在 setSource 之前没有
           // 内部渲染对象，提前 new / add / hide 会抛 "reading 'LC'"。
           // Loca 是持续渲染的，不 start 就什么都看不到
+          const loca = new Loca.Container({ map });
+          locaRef.current = loca;
           loca.animate.start();
-
-
-
-          setReady(true);
-          setStatus("ready");
-        };
-
-        create(false);
-
-        observer = new ResizeObserver(() => {
-          if (disposed) return;
-          if (mapRef.current) {
-            mapRef.current.resize?.();
-            locaRef.current?.resize?.();
-          } else {
-            create(false);
-          }
+          setLocaReady(true);
+        })
+        .catch((err: unknown) => {
+          if (!aliveRef.current) return;
+          console.error("[loca-heat] init failed:", err);
+          setLocaError(err instanceof Error ? err.message : String(err));
         });
-        observer.observe(el);
-
-        fallback = setTimeout(() => {
-          if (!disposed && !mapRef.current) create(true);
-        }, 1500);
-      })
-      .catch((err: unknown) => {
-        if (disposed) return;
-        console.error("[loca-heat] init failed:", err);
-        setErrorMsg(err instanceof Error ? err.message : String(err));
-        setStatus("error");
-      });
-
-    return () => {
-      disposed = true;
-      observer?.disconnect();
-      if (fallback) clearTimeout(fallback);
+    },
+    onResize: () => {
+      locaRef.current?.resize?.();
+    },
+    onDestroy: () => {
       // Loca 要先停动画再销毁，否则 rAF 会继续跑一帧访问已销毁的 canvas
       locaRef.current?.animate?.stop?.();
       locaRef.current?.destroy?.();
@@ -427,12 +382,42 @@ export default function HeatMapCanvas({
       sourceRef.current = null;
       addedRef.current = false;
       shapeRef.current = null;
-      mapRef.current?.destroy();
-      mapRef.current = null;
-      amapRef.current = null;
       locaSdkRef.current = null;
-    };
-  }, []);
+    },
+  });
+
+  // ---- 导出图片 ----
+  // 只截地图容器（底图 + Loca 图层），顶栏、面板、按钮都不在容器里，天然不会被带上
+  const [shooting, setShooting] = useState(false);
+  const shootingRef = useRef(false);
+
+  const shot = useCallback(async () => {
+    const map = mapRef.current;
+    if (!map || shootingRef.current) return;
+    shootingRef.current = true;
+    setShooting(true);
+
+    // 暂停 Loca 的持续渲染：截图要一帧静止画面，也避免克隆缓冲时画面还在变
+    locaRef.current?.animate.stop();
+    try {
+      // 两帧：第一帧让停止后的画面落地，第二帧等浏览器合成完成
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+
+      const el = containerRef.current;
+      if (!el) throw new Error("地图容器还没就绪");
+      await downloadMapPng(el, `热力图-${stamp()}.png`);
+      showMessage("success", "已导出图片");
+    } catch (error) {
+      const reason = error instanceof Error && error.message ? error.message : "导出失败";
+      showMessage("error", `导出失败：${reason}`);
+    } finally {
+      locaRef.current?.animate.start();
+      shootingRef.current = false;
+      setShooting(false);
+    }
+  }, [containerRef, mapRef]);
 
   // Loca 是持续 rAF 渲染，页面切到后台时该停下来，否则白耗 GPU
   useEffect(() => {
@@ -451,7 +436,7 @@ export default function HeatMapCanvas({
   useEffect(() => {
     const loca = locaRef.current;
     const Loca = locaSdkRef.current;
-    if (!loca || !Loca || !ready) return;
+    if (!loca || !Loca || !locaReady) return;
 
     if (layerRef.current && shapeRef.current !== shape) {
       const old = layerRef.current;
@@ -507,18 +492,18 @@ export default function HeatMapCanvas({
       addedRef.current = true;
     }
     layer.show?.();
-  }, [geojson, shape, ready]);
+  }, [geojson, shape, locaReady]);
 
   // 参数变化 → 只改样式，不重建数据源
   useEffect(() => {
     const layer = layerRef.current;
-    if (!layer || !ready) return;
+    if (!layer || !locaReady) return;
     if (layer.setStyle) {
       layer.setStyle(style);
     } else if (sourceRef.current) {
       layer.setSource(sourceRef.current, style);
     }
-  }, [style, ready]);
+  }, [style, locaReady]);
 
   // 新数据集 → 把视野装进数据范围；avoid 顺序是 [上, 下, 左, 右]，左侧留 340px 给面板
   useEffect(() => {
@@ -572,7 +557,7 @@ export default function HeatMapCanvas({
     const avoid: [number, number, number, number] =
       width > 0 && width < 900 ? [64, 64, 32, 32] : [80, 80, 340, 80];
     map.setBounds?.(bounds, false, avoid);
-  }, [fitKey, points, links]);
+  }, [fitKey, points, links, amapRef, containerRef, mapRef]);
 
   return (
     <div className="absolute inset-0">
@@ -582,17 +567,36 @@ export default function HeatMapCanvas({
       */}
       <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
 
+      {locaReady ? (
+        <button
+          type="button"
+          className="app-map-shot"
+          onClick={() => void shot()}
+          disabled={shooting}
+          aria-label="导出图片"
+          title="导出图片（只含地图）"
+        >
+          {shooting ? (
+            <LoaderCircle className="is-spin" aria-hidden />
+          ) : (
+            <Camera aria-hidden />
+          )}
+        </button>
+      ) : null}
+
       {status === "loading" ? (
         <div className="app-map-state">
           <p className="app-map-state-label">正在载入地图</p>
         </div>
       ) : null}
 
-      {status === "error" ? (
+      {status === "error" || locaError ? (
         <div className="app-map-state">
           <div className="app-map-error">
             <p className="app-map-error-title">地图未能载入</p>
-            {errorMsg ? <code className="app-map-error-code">{errorMsg}</code> : null}
+            {errorMsg || locaError ? (
+            <code className="app-map-error-code">{errorMsg || locaError}</code>
+          ) : null}
             <p className="app-map-error-hint">
               检查 .env.local 里的高德 Key 与安全密钥，并确认域名白名单包含当前访问地址
             </p>

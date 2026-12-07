@@ -130,6 +130,8 @@ body {
   font-weight: var(--font-weight-medium);
   line-height: 1;
   white-space: nowrap;
+  /* 一级导航是 next/link（<a>），去掉默认下划线 */
+  text-decoration: none;
   cursor: var(--cursor-interactive);
   transition: color 0.12s var(--ease), background-color 0.12s var(--ease);
 }
@@ -1230,6 +1232,60 @@ body {
    热力图页：入口按钮 + 导入 / 数据两态面板
    浮层语言与地图空间面板一致（白面 + 1px 边框 + 一档轻阴影）
    ============================================================ */
+/* 地图右下角：把当前视图导出成图片，只截地图容器，不含面板与顶栏 */
+.app-map-shot {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 14px oklch(0 0 0 / 0.08);
+  color: var(--foreground);
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+
+.app-map-shot:hover:not(:disabled) {
+  background: var(--default-soft);
+  border-color: var(--separator);
+}
+
+.app-map-shot:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.app-map-shot svg {
+  width: 1rem;
+  height: 1rem;
+  color: currentColor;
+}
+
+.app-map-shot .is-spin {
+  animation: app-map-shot-spin 0.9s linear infinite;
+}
+
+@keyframes app-map-shot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 900px) {
+  .app-map-shot {
+    right: 12px;
+    bottom: 12px;
+  }
+}
+
 .app-heat-entry {
   position: absolute;
   top: 16px;

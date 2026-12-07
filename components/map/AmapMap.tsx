@@ -1,21 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import {
-  AMAP_KEY_MISSING,
-  HAS_AMAP_KEY,
-  loadAmap,
-  type AmapSdk,
-} from "@/lib/amap/loader";
+import { useEffect, useRef } from "react";
+import { useAmapInstance } from "@/lib/amap/use-amap-instance";
+import type { AmapSdk } from "@/lib/amap/loader";
 import type { AMapMapInstance, AMapMouseEvent, AMapOverlay } from "@/types/amap";
-import type { DrawTool, MapFeature } from "@/types/map-feature";import {
-  DEFAULT_MAP_THEME,
-  getMapTheme,
-  mapStyleOf,
-  subscribeMapTheme,
-} from "@/lib/map-theme";
-
-
+import type { DrawTool, MapFeature } from "@/types/map-feature";
 
 // 高德 GCJ-02 坐标，顺序是 [经度, 纬度]（与腾讯的纬度在前相反）
 // 演示数据落在杭州一带，默认视野先停在那里；接后端后改为按数据范围 fitView
@@ -25,8 +14,6 @@ const DEFAULT_ZOOM = 12;
 // 地图画布不认 oklch，主色另给一份 sRGB 值（对应变量 --accent-solid）
 const FALLBACK_ACCENT = "#0485F7";
 const VERTEX_FILL = "#FFFFFF";
-
-type Status = "loading" | "ready" | "error";
 
 type AmapMapProps = {
   /** 指针位置变化时上报 GCJ-02 经纬度；地图创建后先上报一次中心点 */
@@ -47,9 +34,7 @@ type AmapMapProps = {
   onToolEnd?: () => void;
 };
 
-
 const EMPTY_FEATURES: MapFeature[] = [];
-
 
 /** 取画布能用的主色：CSS 里 --accent 是 oklch，地图画布不认 */
 function accentColor(): string {
@@ -112,9 +97,6 @@ export default function AmapMap({
   focus = null,
   onToolEnd,
 }: AmapMapProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<AMapMapInstance | null>(null);
-  const amapRef = useRef<AmapSdk | null>(null);
   // 回调与覆盖物表都放进 ref，避免父级重渲染时重建地图或重画
   const coordHandler = useRef(onCoordChange);
   const featureHandler = useRef(onFeatureAdd);
@@ -123,27 +105,29 @@ export default function AmapMap({
   // 记录已经定位过的空间，避免父级重渲染时反复调整视野
   const focusKeyRef = useRef<string | null>(null);
 
-  const [status, setStatus] = useState<Status>(HAS_AMAP_KEY ? "loading" : "error");
+  const handleMove = (e: AMapMouseEvent) => {
+    const lnglat = e.lnglat;
+    if (!lnglat) return;
+    coordHandler.current?.([lnglat.getLng(), lnglat.getLat()]);
+  };
 
-  // 底图主题是全局偏好，顶栏实时切换。
-  // 建图回调里要拿当前值，所以另存一份 ref。
-  const theme = useSyncExternalStore(
-    subscribeMapTheme,
-    getMapTheme,
-    () => DEFAULT_MAP_THEME,
-  );
-  const themeRef = useRef(theme);
-  useEffect(() => {
-    themeRef.current = theme;
-  }, [theme]);
-
-  // 主题变了就调 setMapStyle，不重建地图
-  useEffect(() => {
-    mapRef.current?.setMapStyle?.(mapStyleOf(theme));
-  }, [theme]);
-  const [errorMsg, setErrorMsg] = useState<string>(
-    AMAP_KEY_MISSING,
-  );
+  // 拉 SDK、等容器尺寸、建图、跟随 resize、切底图主题都在 hook 里
+  const { containerRef, mapRef, amapRef, status, errorMsg } = useAmapInstance({
+    center: DEFAULT_CENTER,
+    zoom: DEFAULT_ZOOM,
+    mapOptions: {
+      // 双击是「结束绘制」的手势：构造时就关掉双击放大，
+      // 否则定稿的那一刻地图会跟着缩放一级（缩放/滚轮照常可用）
+      doubleClickZoom: false,
+    },
+    onReady: (map: AMapMapInstance) => {
+      map.on("mousemove", handleMove);
+      coordHandler.current?.(DEFAULT_CENTER);
+    },
+    onDestroy: () => {
+      overlaysRef.current.clear();
+    },
+  });
 
   useEffect(() => {
     coordHandler.current = onCoordChange;
@@ -156,85 +140,6 @@ export default function AmapMap({
   useEffect(() => {
     toolEndHandler.current = onToolEnd;
   }, [onToolEnd]);
-
-  useEffect(() => {
-    if (!HAS_AMAP_KEY) return;
-    let disposed = false;
-    let observer: ResizeObserver | null = null;
-    let fallback: ReturnType<typeof setTimeout> | null = null;
-    // ref 的对象身份不变，先取出来给 cleanup 用，避免 exhaustive-deps 警告
-    const liveOverlays = overlaysRef.current;
-
-    const handleMove = (e: AMapMouseEvent) => {
-      const lnglat = e.lnglat;
-      if (!lnglat) return;
-      coordHandler.current?.([lnglat.getLng(), lnglat.getLat()]);
-    };
-
-    loadAmap()
-      .then((AMap) => {
-        if (disposed) return;
-        const el = containerRef.current;
-        if (!el) return;
-
-        // 容器尺寸就绪后才创建。高德在容器为 0 尺寸时会兜底成 500×255，
-        // 之后不再自动修正，表现为地图只占左上角一块、其余留白。
-        const create = (force: boolean) => {
-          if (disposed || mapRef.current) return;
-          if (!force && (el.clientWidth === 0 || el.clientHeight === 0)) return;
-          const map = new AMap.Map(el, {
-            zoom: DEFAULT_ZOOM,
-            center: DEFAULT_CENTER,
-            mapStyle: mapStyleOf(themeRef.current),
-            // 缩放控件由高德 SDK 内置提供，不自行绘制
-            resizeEnable: true,
-            // 双击是「结束绘制」的手势：构造时就关掉双击放大，
-            // 否则定稿的那一刻地图会跟着缩放一级（缩放/滚轮照常可用）
-            doubleClickZoom: false,
-          });
-          amapRef.current = AMap;
-          mapRef.current = map;
-          map.on("mousemove", handleMove);
-          coordHandler.current?.(DEFAULT_CENTER);
-          setStatus("ready");
-        };
-
-        create(false);
-
-        // 尺寸从 0 变为实际值后补建；已有地图时让地图跟随重算
-        observer = new ResizeObserver(() => {
-          if (disposed) return;
-          if (mapRef.current) {
-            mapRef.current.resize?.();
-          } else {
-            create(false);
-          }
-        });
-        observer.observe(el);
-
-        // 兜底：布局异常时也保证地图能出来，避免永久停在加载态
-        fallback = setTimeout(() => {
-          if (!disposed && !mapRef.current) create(true);
-        }, 1500);
-      })
-      .catch((err: unknown) => {
-        if (disposed) return;
-        const msg = err instanceof Error ? err.message : String(err);
-        console.error("[amap] init failed:", err);
-        setErrorMsg(msg);
-        setStatus("error");
-      });
-
-    return () => {
-      disposed = true;
-      observer?.disconnect();
-      if (fallback) clearTimeout(fallback);
-      mapRef.current?.destroy();
-      mapRef.current = null;
-      amapRef.current = null;
-      liveOverlays.clear();
-    };
-  }, []);
 
   // 定稿要素 → 覆盖物：按 id 增量补齐，消失的摘掉，不整体重绘
   useEffect(() => {
@@ -260,7 +165,7 @@ export default function AmapMap({
       if (overlay) map.remove(overlay);
       live.delete(id);
     });
-  }, [features, status]);
+  }, [features, status, mapRef, amapRef]);
 
   // 切换空间 → 把视野挪到该空间的数据范围。
   // 空空间不传 focus，视线保持原位；同时在切回来时把记录清掉，能再次定位。
@@ -284,7 +189,7 @@ export default function AmapMap({
         : focus.bounds;
     // 四边留 80px 免得要素贴边；immediately = false 走平滑过渡
     map.setBounds?.(bounds, false, [80, 80, 80, 80]);
-  }, [focus, status]);
+  }, [focus, status, mapRef, amapRef]);
 
   // 绘制：点单击即落；线 / 面单击累积节点，双击或回车定稿，Esc 取消
   useEffect(() => {
@@ -470,7 +375,7 @@ export default function AmapMap({
       map.setDefaultCursor?.("default");
       clearDraft();
     };
-  }, [tool, status, draftColor]);
+  }, [tool, status, draftColor, mapRef, amapRef, containerRef]);
 
   return (
     <div className="absolute inset-0">

@@ -3,10 +3,12 @@ import {
   createFeature as createFeatureApi,
   createLayer as createLayerApi,
   createSpace as createSpaceApi,
+  deleteFeature as deleteFeatureApi,
   deleteLayer as deleteLayerApi,
   deleteSpace as deleteSpaceApi,
   loadSpaces,
   setSpaceLayersVisible,
+  updateFeature as updateFeatureApi,
   updateLayer,
   updateSpace,
 } from "@/lib/api/map";
@@ -64,6 +66,14 @@ export function createRemoteStore(): MapStore {
 
     createFeature(layerId, feature) {
       return createFeatureApi({ layerId, feature });
+    },
+
+    async updateFeature(id, feature) {
+      await updateFeatureApi(id, { feature });
+    },
+
+    async deleteFeature(id) {
+      await deleteFeatureApi(id);
     },
   };
 }

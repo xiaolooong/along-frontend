@@ -94,6 +94,19 @@ function findLayer(
   throw new Error("图层不存在，可能已在别的标签页删除");
 }
 
+function findFeature(
+  snapshot: LocalSnapshot,
+  featureId: string,
+): { space: MapSpace; layer: MapLayer; index: number } {
+  for (const space of snapshot.spaces) {
+    for (const layer of space.layers) {
+      const index = layer.features.findIndex((item) => item.id === featureId);
+      if (index >= 0) return { space, layer, index };
+    }
+  }
+  throw new Error("要素不存在，可能已在别的标签页删除");
+}
+
 /** 本地是否存在待迁移的草稿（迁移进行中的不算） */
 export function hasLocalDraft(): boolean {
   return read().spaces.length > 0;
@@ -276,6 +289,24 @@ export function createLocalStore(): MapStore {
             : { id: uid("f"), kind: feature.kind, path: feature.path };
         layer.features.push(saved);
         return clone(saved);
+      });
+    },
+
+    async updateFeature(id, feature) {
+      mutate((snapshot) => {
+        const { layer, index } = findFeature(snapshot, id);
+        // id 沿用原来的，kind 不变，只换几何
+        layer.features[index] =
+          feature.kind === "point"
+            ? { id, kind: "point", coord: feature.coord }
+            : { id, kind: feature.kind, path: feature.path };
+      });
+    },
+
+    async deleteFeature(id) {
+      mutate((snapshot) => {
+        const { layer, index } = findFeature(snapshot, id);
+        layer.features.splice(index, 1);
       });
     },
   };

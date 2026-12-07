@@ -1,10 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { Layers } from "lucide-react";
-import LoginDialog from "@/components/auth/LoginDialog";
-import MapHeader, { type MenuKey } from "@/components/map/MapHeader";
 import AmapMap from "@/components/map/AmapMap";
 import MapCoordPanel from "@/components/map/MapCoordPanel";
 import MapThemePicker from "@/components/map/MapThemePicker";
@@ -12,8 +9,7 @@ import MapToolbar from "@/components/map/MapToolbar";
 import MapSpacePanel, {
   type MapSpaceActions,
 } from "@/components/map/MapSpacePanel";
-import { authApi } from "@/lib/api/auth";
-import { clearSession, getSession, subscribeSession } from "@/lib/auth";
+import { useAuth } from "@/lib/hooks/use-auth";
 import { resolveStore } from "@/lib/store";
 import {
   GUEST_FEATURE_LIMIT,
@@ -33,20 +29,7 @@ const TOOL_HINT: Record<Exclude<DrawTool, null>, string> = {
   area: "单击加节点，双击闭合，Esc 取消",
 };
 
-export default function Page() {
-  const router = useRouter();
-  // 当前视图：首页 / 地图，默认落在首页
-  const [view, setView] = useState<MenuKey>("home");
-
-  // 从 /heatmap 点「地图」回来时带 ?view=map，进来直接停在地图，不先闪一下首页
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("view") === "map") {
-      // 只在挂载后读一次：初值必须是 home，否则 SSR / 水合对不上
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setView("map");
-    }
-  }, []);
-
+export default function MapPage() {
   // 指针所在的 GCJ-02 经纬度；地图就绪前为 null，浮窗不渲染
   const [coord, setCoord] = useState<[number, number] | null>(null);
   // 当前绘制工具
@@ -57,9 +40,8 @@ export default function Page() {
   // 数据仓储：未登录是浏览器本地，登录后是数据库。页面只认接口，不关心落在哪
   const [store, setStore] = useState<MapStore | null>(null);
 
-  // 登录态：null 为游客。登录 / 退出都会让下面的 effect 重新选仓储
-  const session = useSyncExternalStore(subscribeSession, getSession, () => null);
-  const [loginOpen, setLoginOpen] = useState(false);
+  // 只读登录态：登录 / 退出都要换仓储重载。弹窗与退出登录归 AppShell 管
+  const { session } = useAuth();
 
   // 空间 / 图层 / 要素是页面的唯一数据源，初始为空，载入后自动选中第一个空间
   const [spaces, setSpaces] = useState<MapSpace[]>([]);
@@ -181,32 +163,6 @@ export default function Page() {
   /** 游客撞到上限时的统一提示；文案与本地仓储兜底抛错保持一致 */
   const promptLoginFor = (what: string) => {
     showMessage("warning", `登录后才能继续新增${what}`);
-  };
-
-  // 离开地图视图时收起工具，回来不至于直接进入绘制态
-  const changeView = (next: MenuKey) => {
-    // 热力图是独立路由，不在这套 view 状态里
-    if (next === "heatmap") {
-      router.push("/heatmap");
-      return;
-    }
-    setView(next);
-    if (next === "home") {
-      setTool(null);
-      // 从 ?view=map 回来时清掉参数，刷新不再跳地图
-      if (window.location.search) window.history.replaceState(null, "", "/");
-    }
-  };
-
-  /** 退出登录：先注销服务端会话；本地会话无论成败都清掉（token 可能已过期） */
-  const logout = () => {
-    void authApi
-      .logout()
-      .catch(() => undefined)
-      .finally(() => {
-        clearSession();
-        showMessage("info", "已退出登录");
-      });
   };
 
   /** 工具切换的前置校验：必须有当前图层、可见，且没到游客要素上限 */
@@ -378,100 +334,83 @@ export default function Page() {
   };
 
   return (
-    <div className="app-shell">
-      <MapHeader
-        active={view}
-        onChange={changeView}
-        session={session}
-        onLogin={() => setLoginOpen(true)}
-        onLogout={logout}
+    <div className="map-canvas">
+      {/* 高德地图底图（JS API 2.0），GCJ-02 坐标；缩放等控件由 SDK 内置 */}
+      <AmapMap
+        onCoordChange={setCoord}
+        tool={tool}
+        features={features}
+        draftColor={activeLayer?.color}
+        focus={focus}
+        onFeatureAdd={(feature) => {
+          if (!store || !activeLayerId) return;
+          // 兜底：工具已激活时撞到上限，不落库、收起工具并提示
+          if (guestFeatureLimitReached) {
+            promptLoginFor("要素");
+            setTool(null);
+            return;
+          }
+          const layerId = activeLayerId;
+          run(async () => {
+            const saved = await store.createFeature(
+              layerId,
+              toNewFeature(feature),
+            );
+            patchLayer(layerId, (layer) => ({
+              ...layer,
+              features: [...layer.features, saved],
+            }));
+          });
+        }}
+        onToolEnd={() => setTool(null)}
       />
 
-      {view === "home" ? (
-        // 首页暂时留空，等真实内容填进来
-        <main className="app-welcome" />
-      ) : (
-        <div className="map-canvas">
-          {/* 高德地图底图（JS API 2.0），GCJ-02 坐标；缩放等控件由 SDK 内置 */}
-          <AmapMap
-            onCoordChange={setCoord}
-            tool={tool}
-            features={features}
-            draftColor={activeLayer?.color}
-            focus={focus}
-            onFeatureAdd={(feature) => {
-              if (!store || !activeLayerId) return;
-              // 兜底：工具已激活时撞到上限，不落库、收起工具并提示
-              if (guestFeatureLimitReached) {
-                promptLoginFor("要素");
-                setTool(null);
-                return;
-              }
-              const layerId = activeLayerId;
-              run(async () => {
-                const saved = await store.createFeature(
-                  layerId,
-                  toNewFeature(feature),
-                );
-                patchLayer(layerId, (layer) => ({
-                  ...layer,
-                  features: [...layer.features, saved],
-                }));
-              });
-            }}
-            onToolEnd={() => setTool(null)}
-          />
+      {/* 地图空间：浮在底图左侧的 Card */}
+      <MapSpacePanel
+        spaces={spaces}
+        activeSpaceId={activeSpaceId}
+        activeLayerId={activeLayerId}
+        actions={actions}
+        canCreateSpace={!guestSpaceLimitReached}
+        onCreateSpaceBlocked={() => promptLoginFor("地图空间")}
+        canCreateLayer={canAddLayer}
+        onCreateLayerBlocked={() => promptLoginFor("图层")}
+      />
 
-          {/* 地图空间：浮在底图左侧的 Card */}
-          <MapSpacePanel
-            spaces={spaces}
-            activeSpaceId={activeSpaceId}
-            activeLayerId={activeLayerId}
-            actions={actions}
-            canCreateSpace={!guestSpaceLimitReached}
-            onCreateSpaceBlocked={() => promptLoginFor("地图空间")}
-            canCreateLayer={canAddLayer}
-            onCreateLayerBlocked={() => promptLoginFor("图层")}
-          />
-
-          {/* 当前落点：空间 / 图层 */}
-          {activeSpace ? (
-            <div className="app-map-crumb">
-              <Layers size={14} strokeWidth={1.75} aria-hidden />
-              <span className="app-crumb-space">{activeSpace.name}</span>
-              <span className="app-crumb-sep">/</span>
-              <span className="app-crumb-layer">
-                {activeLayer ? activeLayer.name : "未选择图层"}
-              </span>
-            </div>
-          ) : null}
-
-          {/* 底图主题：地图右上角，与坐标浮窗上下排列 */}
-          <MapThemePicker />
-
-          {/* 坐标浮窗挂在地图容器内，随容器定位在右上角 */}
-          <MapCoordPanel coord={coord} />
-
-          {/* 绘制工具条：底部居中，作用于当前图层 */}
-          <MapToolbar
-            tool={tool}
-            onToolChange={changeTool}
-            count={activeLayer?.features.length ?? 0}
-            onClear={() => {
-              if (!activeLayerId) return;
-              actions.clearLayer(activeLayerId);
-            }}
-          />
-
-          {tool ? (
-            <p className="app-map-hint">{TOOL_HINT[tool]}</p>
-          ) : notice ? (
-            <p className="app-map-hint">{notice}</p>
-          ) : null}
+      {/* 当前落点：空间 / 图层 */}
+      {activeSpace ? (
+        <div className="app-map-crumb">
+          <Layers size={14} strokeWidth={1.75} aria-hidden />
+          <span className="app-crumb-space">{activeSpace.name}</span>
+          <span className="app-crumb-sep">/</span>
+          <span className="app-crumb-layer">
+            {activeLayer ? activeLayer.name : "未选择图层"}
+          </span>
         </div>
-      )}
+      ) : null}
 
-      <LoginDialog open={loginOpen} onClose={() => setLoginOpen(false)} />
+      {/* 底图主题：地图右上角，与坐标浮窗上下排列 */}
+      <MapThemePicker />
+
+      {/* 坐标浮窗挂在地图容器内，随容器定位在右上角 */}
+      <MapCoordPanel coord={coord} />
+
+      {/* 绘制工具条：底部居中，作用于当前图层 */}
+      <MapToolbar
+        tool={tool}
+        onToolChange={changeTool}
+        count={activeLayer?.features.length ?? 0}
+        onClear={() => {
+          if (!activeLayerId) return;
+          actions.clearLayer(activeLayerId);
+        }}
+      />
+
+      {tool ? (
+        <p className="app-map-hint">{TOOL_HINT[tool]}</p>
+      ) : notice ? (
+        <p className="app-map-hint">{notice}</p>
+      ) : null}
     </div>
   );
 }
