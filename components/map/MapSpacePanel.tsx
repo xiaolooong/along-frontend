@@ -154,10 +154,9 @@ export default function MapSpacePanel({
       <div className="app-space-list">
         {spaces.length === 0 && editing?.type !== "new-space" ? (
           <Placeholder
-            icon={<MapIcon size={22} {...ICON} aria-hidden />}
+            icon={<MapIcon size={20} {...ICON} aria-hidden />}
             text="还没有地图空间"
-            hint="一个空间对应一套图层与要素"
-            actionLabel="新建地图空间"
+            actionLabel="新建空间"
             onAction={requestNewSpace}
           />
         ) : null}
@@ -259,10 +258,8 @@ export default function MapSpacePanel({
                   {space.layers.length === 0 ? (
                     <Placeholder
                       inline
-                      icon={<Layers size={20} {...ICON} aria-hidden />}
+                      icon={<Layers size={18} {...ICON} aria-hidden />}
                       text="该空间还没有图层"
-                      actionLabel="新建图层"
-                      onAction={() => requestNewLayer(space.id)}
                     />
                   ) : null}
 
@@ -460,8 +457,8 @@ function Placeholder({
   icon: ReactNode;
   text: string;
   hint?: string;
-  actionLabel: string;
-  onAction: () => void;
+  actionLabel?: string;
+  onAction?: () => void;
   inline?: boolean;
 }) {
   return (
@@ -476,9 +473,11 @@ function Placeholder({
           </>
         ) : null}
       </p>
-      <button className="app-space-empty-btn" type="button" onClick={onAction}>
-        {actionLabel}
-      </button>
+      {actionLabel && onAction ? (
+        <button className="app-space-empty-btn" type="button" onClick={onAction}>
+          {actionLabel}
+        </button>
+      ) : null}
     </div>
   );
 }

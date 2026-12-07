@@ -239,16 +239,6 @@ export default function HeatmapPage() {
       />
     ) : null}
 
-    {!hasData && !panelOpen ? (
-      <div className="app-heat-empty">
-        <div className="app-heat-empty-title">
-          {mode === "link" ? "上传起终点数据后生成飞线" : "上传 Excel 后生成热力图"}
-        </div>
-        <div className="app-heat-empty-sub">
-          支持 .xlsx，单个不超过 5 MB，可一次选多个
-        </div>
-      </div>
-    ) : null}
 
     <input
       ref={fileRef}
