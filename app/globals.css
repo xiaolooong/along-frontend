@@ -1936,9 +1936,6 @@ body {
   .app-heat-panel {
     max-height: 48%;
   }
-  .app-heat-empty {
-    padding: 14px 18px;
-  }
 }
 
 /* ---- 底图主题选择器 ---- */
