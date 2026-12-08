@@ -90,15 +90,13 @@ export default function FeatureDialog({
     const height = 220;
     const gap = 16;
 
-    let left = dialogRect.right + gap;
-    if (left + width > window.innerWidth) {
-      left = dialogRect.left - gap - width;
-    }
+    // 色块在弹窗左侧，色盘优先往左弹；左边放不下才回退到右侧
+    let left = dialogRect.left - gap - width;
     if (left < 8) {
-      left = Math.max(
-        8,
-        Math.min(window.innerWidth - width - 8, dialogRect.left),
-      );
+      left = dialogRect.right + gap;
+    }
+    if (left + width > window.innerWidth - 8) {
+      left = Math.max(8, window.innerWidth - width - 8);
     }
     const top = Math.min(
       Math.max(8, triggerRect.top - 12),
