@@ -181,14 +181,16 @@ function toFeature(api: ApiFeature): MapFeature | null {
   const name = api.name ?? undefined;
   const properties = toProperties(api.properties);
   const visible = properties?.visible !== false;
+  const color =
+    typeof properties?.color === "string" ? properties.color : undefined;
   if (api.kind === 1) {
-    return { id, name, visible, properties, kind: "point", coord: path[0] };
+    return { id, name, color, visible, properties, kind: "point", coord: path[0] };
   }
   if (api.kind === 2) {
-    return { id, name, visible, properties, kind: "line", path };
+    return { id, name, color, visible, properties, kind: "line", path };
   }
   if (api.kind === 3) {
-    return { id, name, visible, properties, kind: "area", path };
+    return { id, name, color, visible, properties, kind: "area", path };
   }
   return null;
 }

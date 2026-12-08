@@ -626,8 +626,8 @@ body {
   border-radius: 999px;
 }
 
-/* 图层色号：紧接图层名称，点击打开颜色弹窗 */
-.app-layer-color {
+/* 要素色号：紧接要素名称，点击打开名称 / 色号弹窗 */
+.app-feature-color {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -643,15 +643,15 @@ body {
     color 0.12s var(--ease);
 }
 
-.app-layer-color:hover {
+.app-feature-color:hover {
   background: var(--default);
   color: var(--foreground);
 }
 
-.app-layer-color-code {
+.app-feature-color-code {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
     monospace;
-  font-size: 0.6875rem;
+  font-size: 0.625rem;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
   line-height: 1;
@@ -2359,11 +2359,11 @@ body {
   outline-offset: 2px;
 }
 
-.app-color-field {
+.app-feature-color-field {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 16px;
 }
 
 .app-color-label {

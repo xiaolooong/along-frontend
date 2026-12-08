@@ -33,9 +33,11 @@ export type NewFeature = (
 ) & {
   /** 用户命名的要素名称；为空时由列表给兜底名 */
   name?: string;
+  /** 要素色号；缺省回落到图层色 */
+  color?: string;
   /** 是否渲染；缺省 true */
   visible?: boolean;
-  /** 后端扩展属性；可见性使用保留键 visible */
+  /** 后端扩展属性；可见性 / 色号使用保留键 */
   properties?: Record<string, unknown>;
 };
 
@@ -52,8 +54,6 @@ export interface MapStore {
   /** color 不传时按空间内已有图层数轮转色板 */
   createLayer(spaceId: string, name: string, color?: string): Promise<MapLayer>;
   renameLayer(id: string, name: string): Promise<void>;
-  /** 只改图层颜色；color 用 #RRGGBB */
-  setLayerColor(id: string, color: string): Promise<void>;
   setLayerVisible(id: string, visible: boolean): Promise<void>;
   /** 整个空间批量显隐 */
   setLayersVisible(spaceId: string, visible: boolean): Promise<void>;
@@ -72,6 +72,12 @@ export interface MapStore {
     visible: boolean,
     properties?: Record<string, unknown>,
   ): Promise<void>;
+  /** 只改要素色号；properties 用于保留其它扩展字段 */
+  setFeatureColor(
+    id: string,
+    color: string,
+    properties?: Record<string, unknown>,
+  ): Promise<void>;
   /** 删掉单个要素（清空整层用 clearLayer） */
   deleteFeature(id: string): Promise<void>;
 }
@@ -83,6 +89,7 @@ export function toNewFeature(feature: MapFeature): NewFeature {
       ? { kind: "point", coord: feature.coord }
       : { kind: feature.kind, path: feature.path };
   if (feature.name) base.name = feature.name;
+  if (feature.color) base.color = feature.color;
   if (feature.visible !== undefined) base.visible = feature.visible;
   if (feature.properties) base.properties = feature.properties;
   return base;

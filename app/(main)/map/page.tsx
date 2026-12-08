@@ -9,7 +9,7 @@ import MapToolbar from "@/components/map/MapToolbar";
 import MapSpacePanel, {
   type MapSpaceActions,
 } from "@/components/map/MapSpacePanel";
-import NameDialog from "@/components/ui/NameDialog";
+import FeatureDialog from "@/components/map/FeatureDialog";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { resolveStore } from "@/lib/store";
 import {
@@ -94,7 +94,7 @@ export default function MapPage() {
       for (const feature of layer.features) {
         // 图层显隐是总开关；要素自己的 visible 再单独控制这一条
         if (feature.visible === false) continue;
-        out.push({ ...feature, color: layer.color });
+        out.push({ ...feature, color: feature.color ?? layer.color });
       }
     }
     // 命名弹窗打开时先把刚画完的要素预览出来；取消命名就消失
@@ -202,17 +202,18 @@ export default function MapPage() {
   };
 
   /**
-   * 命名弹窗提交：create 先落库再补进图层，rename 只更新名称。
+   * 命名弹窗提交：create 先落库再补进图层，rename 更新名称 / 色号。
    * 失败时异常继续往上抛，弹窗留在原地显示原因。
    */
-  const submitName = async (value: string) => {
+  const submitFeature = async (value: { name: string; color: string }) => {
     if (!store || !nameTarget) return;
     const { mode, layerId, feature } = nameTarget;
 
     if (mode === "create") {
       const saved = await store.createFeature(layerId, {
         ...toNewFeature(feature),
-        name: value,
+        name: value.name,
+        color: value.color,
       });
       patchLayer(layerId, (layer) => ({
         ...layer,
@@ -223,11 +224,23 @@ export default function MapPage() {
       // 命名是一个完整动作：点工具也在这里收起来，接着可以直接点选
       setTool(null);
     } else {
-      await store.renameFeature(feature.id, value);
+      const targetLayer = findLayer(spaces, layerId)?.layer;
+      const currentColor = feature.color ?? targetLayer?.color;
+      await store.renameFeature(feature.id, value.name);
+      if (value.color !== currentColor) {
+        await store.setFeatureColor(feature.id, value.color, feature.properties);
+      }
       patchLayer(layerId, (layer) => ({
         ...layer,
         features: layer.features.map((item) =>
-          item.id === feature.id ? { ...item, name: value } : item,
+          item.id === feature.id
+            ? {
+                ...item,
+                name: value.name,
+                color: value.color,
+                properties: { ...(item.properties ?? {}), color: value.color },
+              }
+            : item,
         ),
       }));
       setSelectedFeatureId(feature.id);
@@ -422,12 +435,6 @@ export default function MapPage() {
       });
     },
 
-    setLayerColor: async (id, color) => {
-      if (!store) return;
-      await store.setLayerColor(id, color);
-      patchLayer(id, (layer) => ({ ...layer, color }));
-    },
-
     // 登录后写后端的 show_flag；游客只改当前页面状态
     toggleLayer: (id) => {
       const target = findLayer(spaces, id);
@@ -529,6 +536,17 @@ export default function MapPage() {
     },
   };
 
+  // 命名弹窗的初始名称 / 色号：新建用当前图层色，重命名优先用要素自己的色号
+  const nameLayer = nameTarget
+    ? (findLayer(spaces, nameTarget.layerId)?.layer ?? null)
+    : null;
+  const nameInitialName =
+    nameTarget?.mode === "rename" ? (nameTarget.feature.name ?? "") : "";
+  const nameInitialColor =
+    nameTarget?.mode === "rename"
+      ? (nameTarget.feature.color ?? nameLayer?.color ?? "#0485F7")
+      : (nameLayer?.color ?? "#0485F7");
+
   return (
     <div className="map-canvas">
       {/* 高德地图底图（JS API 2.0），GCJ-02 坐标；缩放等控件由 SDK 内置 */}
@@ -602,21 +620,16 @@ export default function MapPage() {
         <p className="app-map-hint">{notice}</p>
       ) : null}
 
-      <NameDialog
+      <FeatureDialog
         open={nameTarget !== null}
         onClose={() => {
           setNameTarget(null);
           setTool(null);
         }}
-        onSubmit={submitName}
-        placeholder="请输入要素名称"
+        onSubmit={submitFeature}
         ariaLabel={nameTarget?.mode === "rename" ? "重命名要素" : "命名要素"}
-        inputLabel="要素名称"
-        initialValue={
-          nameTarget?.mode === "rename" ? (nameTarget.feature.name ?? "") : ""
-        }
-        confirmLabel="保存"
-        maxLength={100}
+        initialName={nameInitialName}
+        initialColor={nameInitialColor}
       />
     </div>
   );

@@ -10,7 +10,7 @@ type FeatureBase = {
   visible?: boolean;
   /** 后端扩展属性 JSON；可见性使用保留键 visible */
   properties?: Record<string, unknown>;
-  /** 渲染色，由所属图层决定；缺省时回落到主题主色 */
+  /** 要素色号；缺省时回落到所属图层色 */
   color?: string;
 };
 

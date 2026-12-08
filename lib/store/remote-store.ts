@@ -48,10 +48,6 @@ export function createRemoteStore(): MapStore {
       await updateLayer(id, { name });
     },
 
-    async setLayerColor(id, color) {
-      await updateLayer(id, { color });
-    },
-
     async setLayerVisible(id, visible) {
       await updateLayer(id, { visible });
     },
@@ -69,10 +65,11 @@ export function createRemoteStore(): MapStore {
     },
 
     createFeature(layerId, feature) {
-      const properties =
-        feature.visible === false
-          ? { ...(feature.properties ?? {}), visible: false }
-          : feature.properties;
+      const properties = {
+        ...(feature.properties ?? {}),
+        ...(feature.color ? { color: feature.color } : {}),
+        ...(feature.visible === false ? { visible: false } : {}),
+      };
       return createFeatureApi({
         layerId,
         feature,
@@ -82,10 +79,11 @@ export function createRemoteStore(): MapStore {
     },
 
     async updateFeature(id, feature) {
-      const properties =
-        feature.visible === false
-          ? { ...(feature.properties ?? {}), visible: false }
-          : feature.properties;
+      const properties = {
+        ...(feature.properties ?? {}),
+        ...(feature.color ? { color: feature.color } : {}),
+        ...(feature.visible === false ? { visible: false } : {}),
+      };
       await updateFeatureApi(id, { feature, name: feature.name, properties });
     },
 
@@ -96,6 +94,12 @@ export function createRemoteStore(): MapStore {
     async setFeatureVisible(id, visible, properties) {
       await updateFeatureApi(id, {
         properties: { ...(properties ?? {}), visible },
+      });
+    },
+
+    async setFeatureColor(id, color, properties) {
+      await updateFeatureApi(id, {
+        properties: { ...(properties ?? {}), color },
       });
     },
 

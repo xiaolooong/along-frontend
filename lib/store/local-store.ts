@@ -38,11 +38,16 @@ function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-/** 旧草稿没有 visible 字段；从 properties.visible 补出渲染开关 */
+/** 旧草稿没有 visible / color 时从 properties 补出展示字段 */
 function normalizeFeature(feature: MapFeature): MapFeature {
   const visible =
     feature.visible ?? (feature.properties?.visible !== false);
-  return { ...feature, visible };
+  const color =
+    feature.color ??
+    (typeof feature.properties?.color === "string"
+      ? feature.properties.color
+      : undefined);
+  return { ...feature, visible, color };
 }
 
 function normalizeSpace(space: MapSpace): MapSpace {
@@ -269,12 +274,6 @@ export function createLocalStore(): MapStore {
       });
     },
 
-    async setLayerColor(id, color) {
-      mutate((snapshot) => {
-        findLayer(snapshot, id).layer.color = color;
-      });
-    },
-
     async setLayerVisible(id, visible) {
       mutate((snapshot) => {
         findLayer(snapshot, id).layer.visible = visible;
@@ -308,6 +307,7 @@ export function createLocalStore(): MapStore {
           throw new Error("登录后才能继续新增要素");
         }
         const visible = feature.visible ?? true;
+        const color = feature.color ?? layer.color;
         const properties =
           visible === false
             ? { ...(feature.properties ?? {}), visible }
@@ -317,6 +317,7 @@ export function createLocalStore(): MapStore {
             ? {
                 id: uid("f"),
                 name: feature.name,
+                color,
                 visible,
                 properties,
                 kind: "point",
@@ -325,6 +326,7 @@ export function createLocalStore(): MapStore {
             : {
                 id: uid("f"),
                 name: feature.name,
+                color,
                 visible,
                 properties,
                 kind: feature.kind,
@@ -341,6 +343,7 @@ export function createLocalStore(): MapStore {
         // id 沿用原来的，kind 不变，只换几何；没传的字段保留原值
         const existing = layer.features[index];
         const name = feature.name ?? existing.name;
+        const color = feature.color ?? existing.color;
         const visible = feature.visible ?? existing.visible ?? true;
         const properties = feature.properties ?? existing.properties;
         layer.features[index] =
@@ -348,6 +351,7 @@ export function createLocalStore(): MapStore {
             ? {
                 id,
                 name,
+                color,
                 visible,
                 properties,
                 kind: "point",
@@ -356,6 +360,7 @@ export function createLocalStore(): MapStore {
             : {
                 id,
                 name,
+                color,
                 visible,
                 properties,
                 kind: feature.kind,
@@ -379,6 +384,18 @@ export function createLocalStore(): MapStore {
           ...feature,
           visible,
           properties: { ...(properties ?? feature.properties ?? {}), visible },
+        };
+      });
+    },
+
+    async setFeatureColor(id, color, properties) {
+      mutate((snapshot) => {
+        const { layer, index } = findFeature(snapshot, id);
+        const feature = layer.features[index];
+        layer.features[index] = {
+          ...feature,
+          color,
+          properties: { ...(properties ?? feature.properties ?? {}), color },
         };
       });
     },
