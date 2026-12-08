@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { Button } from "@heroui/react/button";
+import { ColorArea } from "@heroui/react/color-area";
+import { ColorPicker } from "@heroui/react/color-picker";
+import { ColorSlider } from "@heroui/react/color-slider";
 import { Input } from "@heroui/react/input";
 import { Modal } from "@heroui/react/modal";
-import { LAYER_COLORS } from "@/types/map-space";
 
 type FeatureDialogProps = {
   open: boolean;
@@ -120,30 +122,34 @@ export default function FeatureDialog({
 
               <div className="app-feature-color-field">
                 <span className="app-color-label">色号</span>
-                <div
-                  className="app-color-swatches"
-                  role="group"
-                  aria-label="预设色号"
+                <ColorPicker
+                  className="app-color-picker"
+                  value={color}
+                  onChange={(next) => {
+                    setColor(next.toString("hex").toUpperCase().slice(0, 7));
+                    setError("");
+                  }}
                 >
-                  {LAYER_COLORS.map((swatch) => {
-                    const selected = normalizeHex(color) === swatch;
-                    return (
-                      <button
-                        key={swatch}
-                        type="button"
-                        className={`app-color-swatch${selected ? " is-selected" : ""}`}
-                        style={{ backgroundColor: swatch }}
-                        aria-label={`使用色号 ${swatch}`}
-                        aria-pressed={selected}
-                        title={swatch}
-                        onClick={() => {
-                          setColor(swatch);
-                          setError("");
-                        }}
-                      />
-                    );
-                  })}
-                </div>
+                  <ColorArea
+                    aria-label="色盘"
+                    colorSpace="hsb"
+                    xChannel="saturation"
+                    yChannel="brightness"
+                    className="app-color-area"
+                  >
+                    <ColorArea.Thumb />
+                  </ColorArea>
+                  <ColorSlider
+                    aria-label="色相"
+                    channel="hue"
+                    colorSpace="hsb"
+                    className="app-color-slider"
+                  >
+                    <ColorSlider.Track>
+                      <ColorSlider.Thumb />
+                    </ColorSlider.Track>
+                  </ColorSlider>
+                </ColorPicker>
                 <Input
                   value={color}
                   maxLength={7}
@@ -152,7 +158,7 @@ export default function FeatureDialog({
                   spellCheck={false}
                   disabled={busy}
                   placeholder="#0485F7"
-                  className="app-name-dialog-input"
+                  className="app-name-dialog-input app-color-hex-input"
                   onChange={(event) => {
                     setColor(event.target.value);
                     setError("");
@@ -180,9 +186,7 @@ export default function FeatureDialog({
               <Button
                 variant="primary"
                 onPress={() => void submit()}
-                isDisabled={
-                  busy || !name.trim() || !normalizeHex(color)
-                }
+                isDisabled={busy || !name.trim()}
               >
                 {busy ? "保存中…" : "保存"}
               </Button>

@@ -281,7 +281,7 @@ export default function MapSpacePanel({
                     items={[
                       {
                         id: "rename",
-                        label: "重命名空间",
+                        label: "修改",
                         run: () =>
                           setEditing({
                             type: "rename-space",
@@ -388,7 +388,7 @@ export default function MapSpacePanel({
                               items={[
                                 {
                                   id: "rename",
-                                  label: "重命名图层",
+                                  label: "修改",
                                   run: () =>
                                     setEditing({
                                       type: "rename-layer",
@@ -455,21 +455,6 @@ export default function MapSpacePanel({
                                     {label}
                                   </span>
                                   <button
-                                    className="app-feature-color"
-                                    type="button"
-                                    aria-label={`修改「${label}」的名称和色号，当前 ${featureColor}`}
-                                    title="修改名称与色号"
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      actions.renameFeature(feature.id);
-                                    }}
-                                    onKeyDown={(event) => event.stopPropagation()}
-                                  >
-                                    <span className="app-feature-color-code">
-                                      {featureColor.toUpperCase()}
-                                    </span>
-                                  </button>
-                                  <button
                                     className="app-feature-eye"
                                     type="button"
                                     aria-label={
@@ -497,7 +482,7 @@ export default function MapSpacePanel({
                                     items={[
                                       {
                                         id: "rename",
-                                        label: "重命名",
+                                        label: "修改",
                                         run: () =>
                                           actions.renameFeature(feature.id),
                                       },

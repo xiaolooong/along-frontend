@@ -627,7 +627,7 @@ export default function MapPage() {
           setTool(null);
         }}
         onSubmit={submitFeature}
-        ariaLabel={nameTarget?.mode === "rename" ? "重命名要素" : "命名要素"}
+        ariaLabel={nameTarget?.mode === "rename" ? "修改要素" : "命名要素"}
         initialName={nameInitialName}
         initialColor={nameInitialColor}
       />
