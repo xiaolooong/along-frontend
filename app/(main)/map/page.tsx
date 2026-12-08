@@ -297,8 +297,8 @@ export default function MapPage() {
           ),
         }));
 
-      // 登录后写后端；游客只改当前页面
-      if (store?.mode === "remote") {
+      // 登录后写后端；游客写 localStore，仍然只在前端
+      if (store) {
         run(async () => {
           await store.setFeatureVisible(id, next, found.feature.properties);
           apply();
@@ -430,7 +430,7 @@ export default function MapPage() {
       const apply = () =>
         patchLayer(id, (layer) => ({ ...layer, visible: next }));
 
-      if (store?.mode === "remote") {
+      if (store) {
         run(async () => {
           await store.setLayerVisible(id, next);
           apply();
@@ -458,7 +458,7 @@ export default function MapPage() {
           layers: item.layers.map((layer) => ({ ...layer, visible })),
         }));
 
-      if (store?.mode === "remote") {
+      if (store) {
         run(async () => {
           await store.setLayersVisible(spaceId, visible);
           apply();
