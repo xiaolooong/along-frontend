@@ -1416,17 +1416,42 @@ body {
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: none;
-  animation: app-heat-panel-in 0.18s var(--ease);
 }
 
-@keyframes app-heat-panel-in {
+/* 打开瞬间由 morph 表面承担外观，面板先隐藏，避免在表面边缘露出 */
+.app-heat-panel.is-morphing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-heat-panel:not(.is-morphing) .app-heat-head,
+.app-heat-panel:not(.is-morphing) .app-heat-body {
+  animation: app-heat-content-in 140ms var(--ease);
+}
+
+@keyframes app-heat-content-in {
   from {
     opacity: 0;
-    transform: translateX(-6px);
+    transform: translateY(4px);
   }
-  to {
-    opacity: 1;
-    transform: none;
+}
+
+/* morph 临时表面：只画背景/边框/圆角，不承载内容 */
+.app-morph-surface {
+  position: fixed;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 0.5rem;
+  will-change: left, top, width, height, border-radius;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-heat-panel:not(.is-morphing) .app-heat-head,
+  .app-heat-panel:not(.is-morphing) .app-heat-body {
+    animation: none;
   }
 }
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import HeatMapCanvas from "@/components/heatmap/HeatMapCanvas";
 import HeatPanel, { HeatEntry } from "@/components/heatmap/HeatPanel";
 import MapThemePicker from "@/components/map/MapThemePicker";
+import { useSurfaceMorph } from "@/lib/hooks/use-surface-morph";
 import {
   parseHeatFile,
   type HeatDataset,
@@ -27,6 +28,11 @@ const EMPTY_LINKS: HeatLink[] = [];
 export default function HeatmapPage() {
   // 面板默认收起，左上角只留入口按钮
   const [panelOpen, setPanelOpen] = useState(false);
+  // 打开瞬间面板先隐藏，由 morph 表面从按钮长成卡片
+  const [panelMorphing, setPanelMorphing] = useState(false);
+  const entryRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const { morphOpen, cancel: cancelMorph } = useSurfaceMorph();
   // 两种数据类型：单点（热力/蜂窝/网格/棱柱）与来回（飞线）
   const [mode, setMode] = useState<HeatKind>("point");
   // 可以导入多个文件：datasets 是全部（两种都放一起），visibleIds 决定哪些参与渲染
@@ -175,14 +181,33 @@ export default function HeatmapPage() {
     setVisibleIds((prev) => prev.filter((item) => item !== id));
   }, []);
 
+  const closePanel = useCallback(() => {
+    cancelMorph();
+    setPanelMorphing(false);
+    setPanelOpen(false);
+  }, [cancelMorph]);
+
+  const openPanel = useCallback(() => {
+    if (panelOpen) return;
+    morphOpen({
+      sourceRef: entryRef,
+      targetRef: panelRef,
+      open: () => {
+        setPanelMorphing(true);
+        setPanelOpen(true);
+      },
+      onDone: () => setPanelMorphing(false),
+    });
+  }, [morphOpen, panelOpen]);
+
   useEffect(() => {
     if (!panelOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPanelOpen(false);
+      if (event.key === "Escape") closePanel();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [panelOpen]);
+  }, [panelOpen, closePanel]);
 
   const hasData = modeDatasets.length > 0;
 
@@ -204,16 +229,19 @@ export default function HeatmapPage() {
 
     {!panelOpen ? (
       <HeatEntry
+        buttonRef={entryRef}
         hasData={hasData}
         count={visibleCount}
         unit={mode === "link" ? " 条" : " 点"}
         label={mode === "link" ? "飞线数据" : "热力数据"}
-        onClick={() => setPanelOpen(true)}
+        onClick={openPanel}
       />
     ) : null}
 
     {panelOpen ? (
       <HeatPanel
+        panelRef={panelRef}
+        morphing={panelMorphing}
         mode={mode}
         datasets={modeDatasets}
         visibleIds={visibleIds}
@@ -225,7 +253,7 @@ export default function HeatmapPage() {
         opacity={opacity}
         height={height}
         ramp={ramp}
-        onClose={() => setPanelOpen(false)}
+        onClose={closePanel}
         onMode={changeMode}
         onAdd={pick}
         onToggle={toggle}

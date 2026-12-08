@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import {
   ChevronLeft,
   Download,
@@ -26,6 +26,7 @@ export function HeatEntry({
   unit,
   label,
   onClick,
+  buttonRef,
 }: {
   hasData: boolean;
   count: number;
@@ -33,9 +34,11 @@ export function HeatEntry({
   /** 有数据时的名字：单点是「热力数据」，来回是「飞线数据」 */
   label: string;
   onClick: () => void;
+  buttonRef?: Ref<HTMLButtonElement>;
 }) {
   return (
     <button
+      ref={buttonRef}
       type="button"
       className={`app-heat-entry${hasData ? "" : " is-primary"}`}
       onClick={onClick}
@@ -82,6 +85,9 @@ type HeatPanelProps = {
   onHeight: (value: number) => void;
   onRamp: (value: HeatRampKey) => void;
   onFiles: (files: File[]) => void;
+  panelRef?: Ref<HTMLElement>;
+  /** 打开过程中的表面由 morph 临时层承担，面板本身先隐藏 */
+  morphing?: boolean;
 };
 
 const TABS: { key: HeatKind; name: string }[] = [
@@ -112,6 +118,8 @@ export default function HeatPanel({
   onHeight,
   onRamp,
   onFiles,
+  panelRef,
+  morphing = false,
 }: HeatPanelProps) {
   const [over, setOver] = useState(false);
   const hasData = datasets.length > 0;
@@ -125,7 +133,10 @@ export default function HeatPanel({
   };
 
   return (
-    <aside className="app-heat-panel">
+    <aside
+      ref={panelRef}
+      className={`app-heat-panel${morphing ? " is-morphing" : ""}`}
+    >
       <header className="app-heat-head">
         <span className="app-heat-title">
           {hasData ? (isLink ? "飞线数据" : "热力数据") : "导入数据"}
