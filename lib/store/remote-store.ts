@@ -65,34 +65,15 @@ export function createRemoteStore(): MapStore {
     },
 
     createFeature(layerId, feature) {
-      const properties =
-        feature.visible === false
-          ? { ...(feature.properties ?? {}), visible: false }
-          : feature.properties;
-      return createFeatureApi({
-        layerId,
-        feature,
-        name: feature.name,
-        properties,
-      });
+      return createFeatureApi({ layerId, feature, name: feature.name });
     },
 
     async updateFeature(id, feature) {
-      const properties =
-        feature.visible === false
-          ? { ...(feature.properties ?? {}), visible: false }
-          : feature.properties;
-      await updateFeatureApi(id, { feature, name: feature.name, properties });
+      await updateFeatureApi(id, { feature, name: feature.name });
     },
 
     async renameFeature(id, name) {
       await updateFeatureApi(id, { name });
-    },
-
-    async setFeatureVisible(id, visible, properties) {
-      await updateFeatureApi(id, {
-        properties: { ...(properties ?? {}), visible },
-      });
     },
 
     async deleteFeature(id) {

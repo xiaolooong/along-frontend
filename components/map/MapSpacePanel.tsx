@@ -58,6 +58,7 @@ type MapSpacePanelProps = {
   activeSpaceId: string | null;
   activeLayerId: string | null;
   selectedFeatureId: string | null;
+  hiddenFeatureIds: Set<string>;
   actions: MapSpaceActions;
   /** 还能不能新建空间：游客建满一个后为 false，新增入口改为提示登录 */
   canCreateSpace: boolean;
@@ -81,6 +82,7 @@ export default function MapSpacePanel({
   activeSpaceId,
   activeLayerId,
   selectedFeatureId,
+  hiddenFeatureIds,
   actions,
   canCreateSpace,
   onCreateSpaceBlocked,
@@ -338,6 +340,15 @@ export default function MapSpacePanel({
                               actions.selectLayer(layer.id);
                             }}
                           >
+                            <span
+                              className="app-layer-dot"
+                              style={{ background: layer.color }}
+                              aria-hidden
+                            />
+                            <span className="app-space-name">{layer.name}</span>
+                            <span className="app-space-count">
+                              {layer.features.length}
+                            </span>
                             <button
                               className="app-layer-eye"
                               type="button"
@@ -357,15 +368,6 @@ export default function MapSpacePanel({
                                 <EyeOff size={16} {...ICON} aria-hidden />
                               )}
                             </button>
-                            <span
-                              className="app-layer-dot"
-                              style={{ background: layer.color }}
-                              aria-hidden
-                            />
-                            <span className="app-space-name">{layer.name}</span>
-                            <span className="app-space-count">
-                              {layer.features.length}
-                            </span>
 
                             <RowMenu
                               label="图层操作"
@@ -401,7 +403,7 @@ export default function MapSpacePanel({
                             {layer.features.map((feature, index) => {
                               const selected =
                                 feature.id === selectedFeatureId;
-                              const hidden = feature.visible === false;
+                              const hidden = hiddenFeatureIds.has(feature.id);
                               const label = featureDisplayName(feature, index);
                               return (
                                 <div
@@ -428,6 +430,12 @@ export default function MapSpacePanel({
                                     actions.selectFeature(feature.id);
                                   }}
                                 >
+                                  <span className="app-feature-icon">
+                                    <FeatureIcon kind={feature.kind} />
+                                  </span>
+                                  <span className="app-feature-name">
+                                    {label}
+                                  </span>
                                   <button
                                     className="app-feature-eye"
                                     type="button"
@@ -451,12 +459,6 @@ export default function MapSpacePanel({
                                       <Eye size={14} {...ICON} aria-hidden />
                                     )}
                                   </button>
-                                  <span className="app-feature-icon">
-                                    <FeatureIcon kind={feature.kind} />
-                                  </span>
-                                  <span className="app-feature-name">
-                                    {label}
-                                  </span>
                                   <RowMenu
                                     label="要素操作"
                                     items={[

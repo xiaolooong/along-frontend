@@ -38,23 +38,6 @@ function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-/** 旧草稿没有 visible 字段；从 properties.visible 补出渲染开关 */
-function normalizeFeature(feature: MapFeature): MapFeature {
-  const visible =
-    feature.visible ?? (feature.properties?.visible !== false);
-  return { ...feature, visible };
-}
-
-function normalizeSpace(space: MapSpace): MapSpace {
-  return {
-    ...space,
-    layers: space.layers.map((layer) => ({
-      ...layer,
-      features: layer.features.map(normalizeFeature),
-    })),
-  };
-}
-
 function read(): LocalSnapshot {
   if (typeof window === "undefined") return emptySnapshot();
   try {
@@ -62,8 +45,7 @@ function read(): LocalSnapshot {
     if (!raw) return emptySnapshot();
     const value = JSON.parse(raw) as Partial<LocalSnapshot> | null;
     if (!value || !Array.isArray(value.spaces)) return emptySnapshot();
-    const spaces = (value.spaces as MapSpace[]).map(normalizeSpace);
-    return { version: VERSION, spaces };
+    return { version: VERSION, spaces: value.spaces as MapSpace[] };
   } catch {
     // 内容坏了就当没有，不要让页面白屏
     return emptySnapshot();
@@ -301,26 +283,17 @@ export function createLocalStore(): MapStore {
         if (layer.features.length >= GUEST_FEATURE_LIMIT) {
           throw new Error("登录后才能继续新增要素");
         }
-        const visible = feature.visible ?? true;
-        const properties =
-          visible === false
-            ? { ...(feature.properties ?? {}), visible }
-            : feature.properties;
         const saved: MapFeature =
           feature.kind === "point"
             ? {
                 id: uid("f"),
                 name: feature.name,
-                visible,
-                properties,
                 kind: "point",
                 coord: feature.coord,
               }
             : {
                 id: uid("f"),
                 name: feature.name,
-                visible,
-                properties,
                 kind: feature.kind,
                 path: feature.path,
               };
@@ -332,15 +305,12 @@ export function createLocalStore(): MapStore {
     async updateFeature(id, feature) {
       mutate((snapshot) => {
         const { layer, index } = findFeature(snapshot, id);
-        // id 沿用原来的，kind 不变，只换几何；没传的字段保留原值
-        const existing = layer.features[index];
-        const name = feature.name ?? existing.name;
-        const visible = feature.visible ?? existing.visible ?? true;
-        const properties = feature.properties ?? existing.properties;
+        // id 沿用原来的，kind 不变，只换几何；没传 name 时保留原名
+        const name = feature.name ?? layer.features[index].name;
         layer.features[index] =
           feature.kind === "point"
-            ? { id, name, visible, properties, kind: "point", coord: feature.coord }
-            : { id, name, visible, properties, kind: feature.kind, path: feature.path };
+            ? { id, name, kind: "point", coord: feature.coord }
+            : { id, name, kind: feature.kind, path: feature.path };
       });
     },
 
@@ -348,18 +318,6 @@ export function createLocalStore(): MapStore {
       mutate((snapshot) => {
         const { layer, index } = findFeature(snapshot, id);
         layer.features[index] = { ...layer.features[index], name };
-      });
-    },
-
-    async setFeatureVisible(id, visible, properties) {
-      mutate((snapshot) => {
-        const { layer, index } = findFeature(snapshot, id);
-        const feature = layer.features[index];
-        layer.features[index] = {
-          ...feature,
-          visible,
-          properties: { ...(properties ?? feature.properties ?? {}), visible },
-        };
       });
     },
 
