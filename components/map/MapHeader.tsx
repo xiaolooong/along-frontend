@@ -2,13 +2,14 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { Navbar } from "@heroui-pro/react/navbar";
+import { Dropdown } from "@heroui/react/dropdown";
+import { ChevronDown } from "lucide-react";
 import AccountArea from "@/components/auth/AccountArea";
 import type { AuthSession } from "@/lib/auth";
 
-/** 一级导航：三个都是真路由，当前项由 pathname 判定，页面不用再传 active */
-const MENU: { href: string; label: string }[] = [
-  { href: "/", label: "首页" },
-  { href: "/map", label: "地图" },
+/** 地图二级菜单：电子围栏沿用原地图页，热力图保持原路由 */
+const MAP_MENU: { href: string; label: string }[] = [
+  { href: "/map", label: "电子围栏" },
   { href: "/heatmap", label: "热力图" },
 ];
 
@@ -22,15 +23,15 @@ type MapHeaderProps = {
 /**
  * 顶部导航。
  *
- * 三个一级项都是真路由（/ /map /heatmap），用 Pro Navbar.Item 承载：
- * navigate 交给 Next router，保留客户端跳转；当前项用 isCurrent，
- * HeroUI 会同步 aria-current 与 data-current。
+ * 一级只有「首页 / 地图」；地图是 HeroUI Dropdown，二级放电子围栏与热力图。
+ * 进入 /map 或 /heatmap 时一级「地图」保持当前态，二级项标出当前路由。
  *
  * 栅格是 1fr / auto / 1fr：右侧列放账号区，导航仍然相对整栏居中。
  */
 export default function MapHeader({ session, onLogin, onLogout }: MapHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const inMapSection = pathname === "/map" || pathname === "/heatmap";
 
   return (
     <Navbar
@@ -43,16 +44,42 @@ export default function MapHeader({ session, onLogin, onLogout }: MapHeaderProps
     >
       <Navbar.Header className="app-header-inner">
         <Navbar.Content className="app-nav-content">
-          {MENU.map((item) => (
-            <Navbar.Item
-              key={item.href}
-              href={item.href}
-              isCurrent={pathname === item.href}
-              className="app-nav-item"
+          <Navbar.Item
+            href="/"
+            isCurrent={pathname === "/"}
+            className="app-nav-item"
+          >
+            首页
+          </Navbar.Item>
+
+          <Dropdown.Root>
+            <Dropdown.Trigger
+              className={`app-nav-item app-nav-parent${inMapSection ? " is-current" : ""}`}
+              aria-label="地图"
             >
-              {item.label}
-            </Navbar.Item>
-          ))}
+              地图
+              <ChevronDown size={14} strokeWidth={1.75} aria-hidden />
+            </Dropdown.Trigger>
+
+            <Dropdown.Popover className="app-nav-menu" placement="bottom">
+              <Dropdown.Menu
+                aria-label="地图"
+                onAction={(key) => router.push(String(key))}
+              >
+                {MAP_MENU.map((item) => (
+                  <Dropdown.Item
+                    key={item.href}
+                    id={item.href}
+                    textValue={item.label}
+                    aria-current={pathname === item.href ? "page" : undefined}
+                    className={`app-nav-subitem${pathname === item.href ? " is-current" : ""}`}
+                  >
+                    {item.label}
+                  </Dropdown.Item>
+                ))}
+              </Dropdown.Menu>
+            </Dropdown.Popover>
+          </Dropdown.Root>
         </Navbar.Content>
 
         <div className="app-header-account">
