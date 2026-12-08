@@ -2345,11 +2345,21 @@ body {
   min-width: 0;
 }
 
-.app-color-picker-panel {
+.app-color-dismiss {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+}
+
+.app-color-floating {
+  position: fixed;
+  z-index: 1201;
+  width: 264px;
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: color-mix(in oklab, var(--surface) 70%, var(--background) 30%);
+  background: var(--surface);
+  box-shadow: 0 18px 48px rgb(27 26 23 / 0.16);
 }
 
 .app-color-picker {

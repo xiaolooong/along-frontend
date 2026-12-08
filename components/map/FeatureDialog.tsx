@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@heroui/react/button";
 import { ColorArea } from "@heroui/react/color-area";
 import { ColorPicker } from "@heroui/react/color-picker";
@@ -39,6 +39,11 @@ export default function FeatureDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerPos, setPickerPos] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   // 重新打开时回到调用方给的值
   const [seed, setSeed] = useState({ open, initialName, initialColor });
@@ -65,6 +70,61 @@ export default function FeatureDialog({
     setError("");
     onClose();
   };
+
+  /** 色盘浮在弹窗旁边，位置按色块按钮 / 弹窗边界计算 */
+  const togglePicker = () => {
+    if (pickerOpen) {
+      setPickerOpen(false);
+      return;
+    }
+    const trigger = triggerRef.current;
+    const dialog = trigger?.closest(".app-name-dialog") as HTMLElement | null;
+    if (!trigger || !dialog) {
+      setPickerOpen(true);
+      return;
+    }
+
+    const dialogRect = dialog.getBoundingClientRect();
+    const triggerRect = trigger.getBoundingClientRect();
+    const width = 264;
+    const height = 220;
+    const gap = 16;
+
+    let left = dialogRect.right + gap;
+    if (left + width > window.innerWidth) {
+      left = dialogRect.left - gap - width;
+    }
+    if (left < 8) {
+      left = Math.max(
+        8,
+        Math.min(window.innerWidth - width - 8, dialogRect.left),
+      );
+    }
+    const top = Math.min(
+      Math.max(8, triggerRect.top - 12),
+      Math.max(8, window.innerHeight - height - 8),
+    );
+
+    setPickerPos({ top, left });
+    setPickerOpen(true);
+  };
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPickerOpen(false);
+    };
+    const onResize = () => setPickerOpen(false);
+    document.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [pickerOpen]);
 
   const submit = async () => {
     const nextName = name.trim();
@@ -96,7 +156,8 @@ export default function FeatureDialog({
   };
 
   return (
-    <Modal isOpen={open} onOpenChange={(next) => !next && close()}>
+    <>
+      <Modal isOpen={open} onOpenChange={(next) => !next && close()}>
       <Modal.Backdrop className="app-name-modal-backdrop">
         <Modal.Container className="app-name-modal-container">
           <Modal.Dialog className="app-name-dialog" aria-label={ariaLabel}>
@@ -127,11 +188,12 @@ export default function FeatureDialog({
                 <span className="app-color-label">色号</span>
                 <div className="app-feature-color-row">
                   <button
+                    ref={triggerRef}
                     type="button"
                     className="app-color-trigger"
                     aria-label={pickerOpen ? "收起色盘" : "打开色盘"}
                     aria-expanded={pickerOpen}
-                    onClick={() => setPickerOpen((prev) => !prev)}
+                    onClick={togglePicker}
                   >
                     <span
                       className="app-color-preview"
@@ -164,40 +226,6 @@ export default function FeatureDialog({
                     }}
                   />
                 </div>
-                {pickerOpen ? (
-                  <div className="app-color-picker-panel">
-                    <ColorPicker
-                      className="app-color-picker"
-                      value={color}
-                      onChange={(next) => {
-                        setColor(
-                          next.toString("hex").toUpperCase().slice(0, 7),
-                        );
-                        setError("");
-                      }}
-                    >
-                      <ColorArea
-                        aria-label="色盘"
-                        colorSpace="hsb"
-                        xChannel="saturation"
-                        yChannel="brightness"
-                        className="app-color-area"
-                      >
-                        <ColorArea.Thumb />
-                      </ColorArea>
-                      <ColorSlider
-                        aria-label="色相"
-                        channel="hue"
-                        colorSpace="hsb"
-                        className="app-color-slider"
-                      >
-                        <ColorSlider.Track>
-                          <ColorSlider.Thumb />
-                        </ColorSlider.Track>
-                      </ColorSlider>
-                    </ColorPicker>
-                  </div>
-                ) : null}
               </div>
 
               {error ? (
@@ -219,9 +247,56 @@ export default function FeatureDialog({
                 {busy ? "保存中…" : "保存"}
               </Button>
             </Modal.Footer>
+
+            {pickerOpen && pickerPos ? (
+              <>
+                <div
+                  className="app-color-dismiss"
+                  onClick={() => setPickerOpen(false)}
+                />
+                <div
+                  className="app-color-floating"
+                  style={{ top: pickerPos.top, left: pickerPos.left }}
+                  role="dialog"
+                  aria-label="选择色号"
+                >
+                  <ColorPicker
+                    className="app-color-picker"
+                    value={color}
+                    onChange={(next) => {
+                      setColor(
+                        next.toString("hex").toUpperCase().slice(0, 7),
+                      );
+                      setError("");
+                    }}
+                  >
+                    <ColorArea
+                      aria-label="色盘"
+                      colorSpace="hsb"
+                      xChannel="saturation"
+                      yChannel="brightness"
+                      className="app-color-area"
+                    >
+                      <ColorArea.Thumb />
+                    </ColorArea>
+                    <ColorSlider
+                      aria-label="色相"
+                      channel="hue"
+                      colorSpace="hsb"
+                      className="app-color-slider"
+                    >
+                      <ColorSlider.Track>
+                        <ColorSlider.Thumb />
+                      </ColorSlider.Track>
+                    </ColorSlider>
+                  </ColorPicker>
+                </div>
+              </>
+            ) : null}
           </Modal.Dialog>
         </Modal.Container>
       </Modal.Backdrop>
     </Modal>
+    </>
   );
 }
