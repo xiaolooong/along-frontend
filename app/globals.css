@@ -1369,7 +1369,7 @@ body {
 
 .app-heat-entry:hover {
   border-color: color-mix(in oklab, var(--border) 55%, var(--foreground) 22%);
-  background: var(--default-soft);
+  background: color-mix(in oklab, var(--foreground) 4%, var(--surface));
 }
 
 .app-heat-entry svg {
@@ -1386,7 +1386,8 @@ body {
 }
 
 .app-heat-entry.is-primary:hover {
-  background: var(--accent-soft);
+  border-color: color-mix(in oklab, var(--accent) 62%, var(--border));
+  background: color-mix(in oklab, var(--accent) 7%, var(--surface));
 }
 
 .app-heat-entry.is-primary svg {
