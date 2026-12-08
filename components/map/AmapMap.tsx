@@ -3,7 +3,12 @@
 import { useEffect, useRef } from "react";
 import { useAmapInstance } from "@/lib/amap/use-amap-instance";
 import type { AmapSdk } from "@/lib/amap/loader";
-import type { AMapMapInstance, AMapMouseEvent, AMapOverlay } from "@/types/amap";
+import type {
+  AMapMapInstance,
+  AMapMouseEvent,
+  AMapOverlay,
+  AMapOverlayEvent,
+} from "@/types/amap";
 import type { DrawTool, MapFeature } from "@/types/map-feature";
 
 // 高德 GCJ-02 坐标，顺序是 [经度, 纬度]（与腾讯的纬度在前相反）
@@ -14,6 +19,8 @@ const DEFAULT_ZOOM = 12;
 // 地图画布不认 oklch，主色另给一份 sRGB 值（对应变量 --accent-solid）
 const FALLBACK_ACCENT = "#0485F7";
 const VERTEX_FILL = "#FFFFFF";
+// 选中点的描边用正文色，和未选中的白描边拉开距离
+const SELECTED_STROKE = "#1B1A17";
 
 type AmapMapProps = {
   /** 指针位置变化时上报 GCJ-02 经纬度；地图创建后先上报一次中心点 */
@@ -23,6 +30,10 @@ type AmapMapProps = {
   /** 已定稿的要素（已按图层显隐筛过，并带上图层颜色），地图按 id 增量增删覆盖物 */
   features?: MapFeature[];
   onFeatureAdd?: (feature: MapFeature) => void;
+  /** 当前选中的要素 id；选中态描边加粗 */
+  selectedId?: string | null;
+  /** 点击已定稿的要素；绘制工具激活时不触发 */
+  onFeatureSelect?: (id: string) => void;
   /** 草稿线的颜色，取当前图层的颜色；不传则回落到主题主色 */
   draftColor?: string;
   /**
@@ -44,44 +55,106 @@ function accentColor(): string {
   return value || FALLBACK_ACCENT;
 }
 
-/** 把一条要素画成覆盖物；样式只在这里定义一次，草稿与定稿共用同一套观感 */
-function buildOverlay(amap: AmapSdk, feature: MapFeature, fallback: string): AMapOverlay {
-  // 颜色由所属图层决定，缺省回落到主题主色
-  const color = feature.color ?? fallback;
+/** 点要素的覆盖物参数；选中时放大并用正文色描边 */
+function pointOptions(
+  feature: Extract<MapFeature, { kind: "point" }>,
+  fallback: string,
+  selected: boolean,
+): Record<string, unknown> {
+  return {
+    center: feature.coord,
+    radius: selected ? 6.5 : 5,
+    strokeColor: selected ? SELECTED_STROKE : VERTEX_FILL,
+    strokeWeight: selected ? 2.5 : 2,
+    fillColor: feature.color ?? fallback,
+    fillOpacity: 1,
+    zIndex: selected ? 140 : 120,
+  };
+}
 
-  if (feature.kind === "point") {
-    return new amap.CircleMarker({
-      center: feature.coord,
-      radius: 5,
-      strokeColor: VERTEX_FILL,
-      strokeWeight: 2,
-      fillColor: color,
-      fillOpacity: 1,
-      zIndex: 120,
-    });
-  }
+/** 线 / 面的覆盖物参数；选中时描边加粗、填充更深 */
+function pathOptions(
+  feature: Extract<MapFeature, { kind: "line" | "area" }>,
+  fallback: string,
+  selected: boolean,
+): Record<string, unknown> {
+  const color = feature.color ?? fallback;
   if (feature.kind === "area") {
-    return new amap.Polygon({
+    return {
       path: feature.path,
       strokeColor: color,
-      strokeWeight: 2,
+      strokeWeight: selected ? 3 : 2,
       strokeOpacity: 1,
       fillColor: color,
-      fillOpacity: 0.12,
+      fillOpacity: selected ? 0.22 : 0.12,
       lineJoin: "round",
-      zIndex: 100,
-    });
+      zIndex: selected ? 120 : 100,
+    };
   }
-  return new amap.Polyline({
+  return {
     path: feature.path,
     strokeColor: color,
-    strokeWeight: 2,
+    strokeWeight: selected ? 3 : 2,
     strokeOpacity: 1,
     lineJoin: "round",
     lineCap: "round",
-    zIndex: 110,
-  });
+    zIndex: selected ? 130 : 110,
+  };
 }
+
+/** 把一条要素画成覆盖物；样式只在这里定义一次，草稿与定稿共用同一套观感 */
+function buildOverlay(
+  amap: AmapSdk,
+  feature: MapFeature,
+  fallback: string,
+  selected: boolean,
+): AMapOverlay {
+  if (feature.kind === "point") {
+    return new amap.CircleMarker(pointOptions(feature, fallback, selected));
+  }
+  if (feature.kind === "area") {
+    return new amap.Polygon(pathOptions(feature, fallback, selected));
+  }
+  return new amap.Polyline(pathOptions(feature, fallback, selected));
+}
+
+/** 覆盖物复用时就地改样式；没有 setOptions 时返回 false，由调用方重建 */
+function applyOverlayOptions(
+  overlay: AMapOverlay,
+  feature: MapFeature,
+  fallback: string,
+  selected: boolean,
+): boolean {
+  if (!overlay.setOptions) return false;
+  try {
+    overlay.setOptions(
+      feature.kind === "point"
+        ? pointOptions(feature, fallback, selected)
+        : pathOptions(feature, fallback, selected),
+    );
+    return true;
+  } catch {
+    // 个别覆盖物版本不接受就地改样式，交给调用方重建
+    return false;
+  }
+}
+
+/** 判断覆盖物是否需要重建：几何或颜色变了才重建，改名字不动图 */
+function featureSignature(feature: MapFeature): string {
+  return JSON.stringify([
+    feature.kind,
+    feature.kind === "point" ? feature.coord : feature.path,
+    feature.color ?? null,
+  ]);
+}
+
+/** 覆盖物表里的一项：保留签名、选中态与点击回调，方便增量更新 */
+type LiveOverlay = {
+  overlay: AMapOverlay;
+  signature: string;
+  selected: boolean;
+  onClick: (event: AMapOverlayEvent) => void;
+};
 
 const newId = () => `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -93,6 +166,8 @@ export default function AmapMap({
   tool = null,
   features = EMPTY_FEATURES,
   onFeatureAdd,
+  selectedId = null,
+  onFeatureSelect,
   draftColor,
   focus = null,
   onToolEnd,
@@ -100,8 +175,11 @@ export default function AmapMap({
   // 回调与覆盖物表都放进 ref，避免父级重渲染时重建地图或重画
   const coordHandler = useRef(onCoordChange);
   const featureHandler = useRef(onFeatureAdd);
+  const selectHandler = useRef(onFeatureSelect);
   const toolEndHandler = useRef(onToolEnd);
-  const overlaysRef = useRef<Map<string, AMapOverlay>>(new Map());
+  // 覆盖物点击时要知道当前是不是在绘制，绘制中不能抢落点
+  const toolRef = useRef(tool);
+  const overlaysRef = useRef<Map<string, LiveOverlay>>(new Map());
   // 记录已经定位过的空间，避免父级重渲染时反复调整视野
   const focusKeyRef = useRef<string | null>(null);
 
@@ -138,10 +216,19 @@ export default function AmapMap({
   }, [onFeatureAdd]);
 
   useEffect(() => {
+    selectHandler.current = onFeatureSelect;
+  }, [onFeatureSelect]);
+
+  useEffect(() => {
     toolEndHandler.current = onToolEnd;
   }, [onToolEnd]);
 
-  // 定稿要素 → 覆盖物：按 id 增量补齐，消失的摘掉，不整体重绘
+  useEffect(() => {
+    toolRef.current = tool;
+  }, [tool]);
+
+  // 定稿要素 → 覆盖物：按 id 增量补齐，消失的摘掉；
+  // 几何 / 颜色变了重建，只有选中态变化时走 setOptions 就地改样式。
   useEffect(() => {
     const map = mapRef.current;
     const amap = amapRef.current;
@@ -151,21 +238,46 @@ export default function AmapMap({
     const live = overlaysRef.current;
     const keep = new Set<string>();
 
+    const remove = (id: string) => {
+      const entry = live.get(id);
+      if (!entry) return;
+      entry.overlay.off?.("click", entry.onClick);
+      map.remove(entry.overlay);
+      live.delete(id);
+    };
+
     features.forEach((feature) => {
       keep.add(feature.id);
-      if (live.has(feature.id)) return;
-      const overlay = buildOverlay(amap, feature, accent);
-      live.set(feature.id, overlay);
+      const selected = feature.id === selectedId;
+      const signature = featureSignature(feature);
+      const entry = live.get(feature.id);
+
+      if (entry && entry.signature === signature) {
+        if (entry.selected === selected) return;
+        if (applyOverlayOptions(entry.overlay, feature, accent, selected)) {
+          entry.selected = selected;
+          return;
+        }
+        remove(feature.id);
+      } else if (entry) {
+        remove(feature.id);
+      }
+
+      const overlay = buildOverlay(amap, feature, accent, selected);
+      const onClick = () => {
+        // 绘制工具激活时，点击属于落点 / 加节点，不抢选中
+        if (toolRef.current) return;
+        selectHandler.current?.(feature.id);
+      };
+      overlay.on?.("click", onClick);
+      live.set(feature.id, { overlay, signature, selected, onClick });
       map.add(overlay);
     });
 
     Array.from(live.keys()).forEach((id) => {
-      if (keep.has(id)) return;
-      const overlay = live.get(id);
-      if (overlay) map.remove(overlay);
-      live.delete(id);
+      if (!keep.has(id)) remove(id);
     });
-  }, [features, status, mapRef, amapRef]);
+  }, [features, selectedId, status, mapRef, amapRef]);
 
   // 切换空间 → 把视野挪到该空间的数据范围。
   // 空空间不传 focus，视线保持原位；同时在切回来时把记录清掉，能再次定位。

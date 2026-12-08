@@ -285,8 +285,18 @@ export function createLocalStore(): MapStore {
         }
         const saved: MapFeature =
           feature.kind === "point"
-            ? { id: uid("f"), kind: "point", coord: feature.coord }
-            : { id: uid("f"), kind: feature.kind, path: feature.path };
+            ? {
+                id: uid("f"),
+                name: feature.name,
+                kind: "point",
+                coord: feature.coord,
+              }
+            : {
+                id: uid("f"),
+                name: feature.name,
+                kind: feature.kind,
+                path: feature.path,
+              };
         layer.features.push(saved);
         return clone(saved);
       });
@@ -295,11 +305,19 @@ export function createLocalStore(): MapStore {
     async updateFeature(id, feature) {
       mutate((snapshot) => {
         const { layer, index } = findFeature(snapshot, id);
-        // id 沿用原来的，kind 不变，只换几何
+        // id 沿用原来的，kind 不变，只换几何；没传 name 时保留原名
+        const name = feature.name ?? layer.features[index].name;
         layer.features[index] =
           feature.kind === "point"
-            ? { id, kind: "point", coord: feature.coord }
-            : { id, kind: feature.kind, path: feature.path };
+            ? { id, name, kind: "point", coord: feature.coord }
+            : { id, name, kind: feature.kind, path: feature.path };
+      });
+    },
+
+    async renameFeature(id, name) {
+      mutate((snapshot) => {
+        const { layer, index } = findFeature(snapshot, id);
+        layer.features[index] = { ...layer.features[index], name };
       });
     },
 

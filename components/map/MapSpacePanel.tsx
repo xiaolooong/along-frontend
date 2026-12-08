@@ -1,20 +1,33 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Button } from "@heroui/react/button";
 import { Dropdown } from "@heroui/react/dropdown";
 import {
   ChevronDown,
   ChevronRight,
+  CircleDot,
   Eye,
   EyeOff,
   Layers,
   Map as MapIcon,
   MoreHorizontal,
+  Pentagon,
   Plus,
+  Spline,
 } from "lucide-react";
 import type { MapSpace } from "@/types/map-space";
 import { countFeatures } from "@/types/map-space";
+import {
+  featureDisplayName,
+  type MapFeature,
+} from "@/types/map-feature";
 import CreateSpaceDialog from "@/components/map/CreateSpaceDialog";
 
 /** 图标尺寸由这里统一给；这些按钮不是 HeroUI Button，不会被它的 svg 规则覆盖 */
@@ -34,12 +47,16 @@ export type MapSpaceActions = {
   setLayersVisible: (spaceId: string, visible: boolean) => void;
   clearLayer: (id: string) => void;
   deleteLayer: (id: string) => void;
+  selectFeature: (id: string) => void;
+  renameFeature: (id: string) => void;
+  deleteFeature: (id: string) => void;
 };
 
 type MapSpacePanelProps = {
   spaces: MapSpace[];
   activeSpaceId: string | null;
   activeLayerId: string | null;
+  selectedFeatureId: string | null;
   actions: MapSpaceActions;
   /** 还能不能新建空间：游客建满一个后为 false，新增入口改为提示登录 */
   canCreateSpace: boolean;
@@ -62,6 +79,7 @@ export default function MapSpacePanel({
   spaces,
   activeSpaceId,
   activeLayerId,
+  selectedFeatureId,
   actions,
   canCreateSpace,
   onCreateSpaceBlocked,
@@ -74,6 +92,7 @@ export default function MapSpacePanel({
   );
   const [editing, setEditing] = useState<Editing>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [revealedFor, setRevealedFor] = useState<string | null>(null);
 
   // 切换空间时自动展开新空间。用「渲染期调整状态」而不是 effect，
   // 否则 setState 会在提交后再次触发渲染，形成级联。
@@ -84,6 +103,36 @@ export default function MapSpacePanel({
       setExpanded(new Set(expanded).add(activeSpaceId));
     }
   }
+
+  // 地图上点选要素后，把面板展开到所属空间；同样用渲染期调整
+  const selectedOwner = selectedFeatureId
+    ? (spaces.find((space) =>
+        space.layers.some((layer) =>
+          layer.features.some((feature) => feature.id === selectedFeatureId),
+        ),
+      ) ?? null)
+    : null;
+  const revealKey =
+    selectedOwner && selectedFeatureId
+      ? `${selectedOwner.id}:${selectedFeatureId}`
+      : null;
+  if (revealKey && selectedOwner && revealKey !== revealedFor) {
+    setRevealedFor(revealKey);
+    if (!expanded.has(selectedOwner.id)) {
+      setExpanded(new Set(expanded).add(selectedOwner.id));
+    }
+  }
+
+  // 展开完成后只负责把选中行滚进可视区，不动状态
+  useEffect(() => {
+    if (!selectedFeatureId) return;
+    const frame = requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>(`[data-feature-id="${selectedFeatureId}"]`)
+        ?.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedFeatureId]);
 
   const toggleExpanded = (id: string) => {
     setExpanded((prev) => {
@@ -258,96 +307,154 @@ export default function MapSpacePanel({
                     const isActiveLayer =
                       layer.id === activeLayerId && isActiveSpace;
 
-                    if (
-                      editing?.type === "rename-layer" &&
-                      editing.id === layer.id
-                    ) {
-                      return (
-                        <div
-                          key={layer.id}
-                          className="app-space-row app-space-row--input"
-                        >
-                          <InlineInput
-                            initialValue={editing.value}
-                            placeholder="图层名称"
-                            onCommit={(name) => {
-                              setEditing(null);
-                              actions.renameLayer(layer.id, name);
-                            }}
-                            onCancel={() => setEditing(null)}
-                          />
-                        </div>
-                      );
-                    }
-
                     return (
-                      <div
-                        key={layer.id}
-                        className={`app-layer-row${isActiveLayer ? " is-active" : ""}${
-                          layer.visible ? "" : " is-hidden"
-                        }`}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => actions.selectLayer(layer.id)}
-                        onKeyDown={(event) => {
-                          if (event.key !== "Enter" && event.key !== " ") return;
-                          event.preventDefault();
-                          actions.selectLayer(layer.id);
-                        }}
-                      >
-                        <button
-                          className="app-layer-eye"
-                          type="button"
-                          aria-label={layer.visible ? "隐藏图层" : "显示图层"}
-                          title={layer.visible ? "隐藏该图层" : "显示该图层"}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            actions.toggleLayer(layer.id);
-                          }}
-                        >
-                          {layer.visible ? (
-                            <Eye size={16} {...ICON} aria-hidden />
-                          ) : (
-                            <EyeOff size={16} {...ICON} aria-hidden />
-                          )}
-                        </button>
-                        <span
-                          className="app-layer-dot"
-                          style={{ background: layer.color }}
-                          aria-hidden
-                        />
-                        <span className="app-space-name">{layer.name}</span>
-                        <span className="app-space-count">
-                          {layer.features.length}
-                        </span>
+                      <Fragment key={layer.id}>
+                        {editing?.type === "rename-layer" &&
+                        editing.id === layer.id ? (
+                          <div className="app-space-row app-space-row--input">
+                            <InlineInput
+                              initialValue={editing.value}
+                              placeholder="图层名称"
+                              onCommit={(name) => {
+                                setEditing(null);
+                                actions.renameLayer(layer.id, name);
+                              }}
+                              onCancel={() => setEditing(null)}
+                            />
+                          </div>
+                        ) : (
+                          <div
+                            className={`app-layer-row${isActiveLayer ? " is-active" : ""}${
+                              layer.visible ? "" : " is-hidden"
+                            }`}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => actions.selectLayer(layer.id)}
+                            onKeyDown={(event) => {
+                              if (event.key !== "Enter" && event.key !== " ")
+                                return;
+                              event.preventDefault();
+                              actions.selectLayer(layer.id);
+                            }}
+                          >
+                            <button
+                              className="app-layer-eye"
+                              type="button"
+                              aria-label={
+                                layer.visible ? "隐藏图层" : "显示图层"
+                              }
+                              title={layer.visible ? "隐藏该图层" : "显示该图层"}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                actions.toggleLayer(layer.id);
+                              }}
+                            >
+                              {layer.visible ? (
+                                <Eye size={16} {...ICON} aria-hidden />
+                              ) : (
+                                <EyeOff size={16} {...ICON} aria-hidden />
+                              )}
+                            </button>
+                            <span
+                              className="app-layer-dot"
+                              style={{ background: layer.color }}
+                              aria-hidden
+                            />
+                            <span className="app-space-name">{layer.name}</span>
+                            <span className="app-space-count">
+                              {layer.features.length}
+                            </span>
 
-                        <RowMenu
-                          label="图层操作"
-                          items={[
-                            {
-                              id: "rename",
-                              label: "重命名图层",
-                              run: () =>
-                                setEditing({
-                                  type: "rename-layer",
-                                  id: layer.id,
-                                  value: layer.name,
-                                }),
-                            },
-                            {
-                              id: "clear",
-                              label: "清空要素",
-                              run: () => actions.clearLayer(layer.id),
-                            },
-                            {
-                              id: "delete",
-                              label: "删除图层",
-                              danger: true,
-                              run: () => actions.deleteLayer(layer.id),
-                            },
-                          ]}
-                        />
-                      </div>
+                            <RowMenu
+                              label="图层操作"
+                              items={[
+                                {
+                                  id: "rename",
+                                  label: "重命名图层",
+                                  run: () =>
+                                    setEditing({
+                                      type: "rename-layer",
+                                      id: layer.id,
+                                      value: layer.name,
+                                    }),
+                                },
+                                {
+                                  id: "clear",
+                                  label: "清空要素",
+                                  run: () => actions.clearLayer(layer.id),
+                                },
+                                {
+                                  id: "delete",
+                                  label: "删除图层",
+                                  danger: true,
+                                  run: () => actions.deleteLayer(layer.id),
+                                },
+                              ]}
+                            />
+                          </div>
+                        )}
+
+                        {layer.features.length > 0 ? (
+                          <div className="app-feature-list">
+                            {layer.features.map((feature, index) => {
+                              const selected =
+                                feature.id === selectedFeatureId;
+                              const label = featureDisplayName(feature, index);
+                              return (
+                                <div
+                                  key={feature.id}
+                                  className={`app-feature-row${
+                                    selected ? " is-selected" : ""
+                                  }`}
+                                  role="button"
+                                  tabIndex={0}
+                                  data-feature-id={feature.id}
+                                  title={label}
+                                  aria-pressed={selected}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    actions.selectFeature(feature.id);
+                                  }}
+                                  onKeyDown={(event) => {
+                                    if (
+                                      event.key !== "Enter" &&
+                                      event.key !== " "
+                                    )
+                                      return;
+                                    event.preventDefault();
+                                    actions.selectFeature(feature.id);
+                                  }}
+                                >
+                                  <span className="app-feature-icon">
+                                    <FeatureIcon kind={feature.kind} />
+                                  </span>
+                                  <span className="app-feature-name">
+                                    {label}
+                                  </span>
+                                  <RowMenu
+                                    label="要素操作"
+                                    items={[
+                                      {
+                                        id: "rename",
+                                        label: "重命名",
+                                        run: () =>
+                                          actions.renameFeature(feature.id),
+                                      },
+                                      {
+                                        id: "delete",
+                                        label: "删除",
+                                        danger: true,
+                                        run: () =>
+                                          actions.deleteFeature(feature.id),
+                                      },
+                                    ]}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : null}
+                      </Fragment>
                     );
                   })}
 
@@ -393,6 +500,14 @@ export default function MapSpacePanel({
       />
     </aside>
   );
+}
+
+/** 要素类型图标：点 / 线 / 面，尺寸与行高对齐 */
+function FeatureIcon({ kind }: { kind: MapFeature["kind"] }) {
+  const props = { size: 12, ...ICON, "aria-hidden": true } as const;
+  if (kind === "point") return <CircleDot {...props} />;
+  if (kind === "line") return <Spline {...props} />;
+  return <Pentagon {...props} />;
 }
 
 /** 行尾的「…」菜单：HeroUI Dropdown，复用顶栏下拉的浮层样式 */

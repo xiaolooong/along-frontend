@@ -578,6 +578,8 @@ body {
 }
 .app-space-row:hover .app-space-more,
 .app-layer-row:hover .app-space-more,
+.app-feature-row:hover .app-space-more,
+.app-feature-row.is-selected .app-space-more,
 .app-space-more:focus-visible {
   opacity: 1;
 }
@@ -614,6 +616,59 @@ body {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 999px;
+}
+
+/* 图层下的要素清单：缩进 16，行高 28，显示类型图标与名称 */
+.app-feature-list {
+  padding: 0 0 4px 16px;
+}
+
+.app-feature-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 1.75rem;
+  padding: 0 8px;
+  border-radius: 0.5rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  cursor: var(--cursor-interactive);
+  user-select: none;
+  transition:
+    background-color 0.12s var(--ease),
+    color 0.12s var(--ease);
+}
+
+.app-feature-row:hover {
+  background: var(--default);
+  color: var(--foreground);
+}
+
+.app-feature-row.is-selected {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+  color: var(--accent-ink);
+}
+
+.app-feature-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  color: inherit;
+}
+
+.app-feature-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-feature-row.is-selected .app-feature-name {
+  font-weight: var(--font-weight-medium);
 }
 
 /* 内联输入：占掉整行，高度与行一致 */
@@ -2113,23 +2168,23 @@ body {
 }
 
 /* ============================================================
-   新建地图空间弹窗
-   单字段快捷弹窗：无标题，输入框即主体
+   单字段命名弹窗（新建空间 / 命名要素）
+   无标题，输入框即主体
    暖纸表面 + 细线 + 一处蓝色；12px 圆角，16px 留白
    ============================================================ */
-.app-space-modal-backdrop {
+.app-name-modal-backdrop {
   background: rgb(27 26 23 / 0.4);
   backdrop-filter: none;
 }
 
-.app-space-modal-container {
+.app-name-modal-container {
   flex: none;
   width: min(400px, calc(100vw - 32px));
   max-width: none;
   padding: 16px 0;
 }
 
-.app-space-dialog {
+.app-name-dialog {
   position: relative;
   width: 100%;
   max-width: none;
@@ -2142,18 +2197,18 @@ body {
   box-shadow: 0 16px 40px rgb(27 26 23 / 0.12);
 }
 
-.app-space-modal-container .app-space-dialog {
+.app-name-modal-container .app-name-dialog {
   width: 100%;
   max-width: none;
 }
 
-.app-space-dialog-body {
+.app-name-dialog-body {
   flex: none;
   margin: 0;
   padding: 16px 16px 0;
 }
 
-.app-space-dialog-input {
+.app-name-dialog-input {
   box-sizing: border-box;
   width: 100%;
   height: 40px;
@@ -2174,23 +2229,31 @@ body {
     outline-color 150ms var(--ease);
 }
 
-.app-space-dialog-input::placeholder {
+.app-name-dialog-input::placeholder {
   color: var(--muted);
   opacity: 0.72;
 }
 
-.app-space-dialog-input:hover {
+.app-name-dialog-input:hover {
   border-color: color-mix(in oklab, var(--foreground) 20%, transparent);
 }
 
-.app-space-dialog-input:focus {
+.app-name-dialog-input:focus {
   border-color: var(--accent);
   background: var(--surface);
   outline: 2px solid color-mix(in oklab, var(--accent) 24%, transparent);
   outline-offset: 2px;
 }
 
-.app-space-dialog-foot {
+.app-name-dialog-error {
+  margin: 8px 0 0;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.app-name-dialog-foot {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -2198,7 +2261,7 @@ body {
   padding: 16px;
 }
 
-.app-space-dialog-foot button {
+.app-name-dialog-foot button {
   height: 36px;
   min-height: 36px;
   padding: 0 16px;
@@ -2212,31 +2275,31 @@ body {
     border-color 150ms var(--ease);
 }
 
-.app-space-dialog-foot button:focus-visible {
+.app-name-dialog-foot button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.app-space-dialog-foot .button--ghost {
+.app-name-dialog-foot .button--ghost {
   background: transparent;
   color: var(--muted);
 }
 
-.app-space-dialog-foot .button--ghost:hover {
+.app-name-dialog-foot .button--ghost:hover {
   background: var(--default);
   color: var(--foreground);
 }
 
-.app-space-dialog-foot .button--primary {
+.app-name-dialog-foot .button--primary {
   background: var(--accent-ink);
   color: var(--accent-foreground);
 }
 
-.app-space-dialog-foot .button--primary:hover {
+.app-name-dialog-foot .button--primary:hover {
   background: color-mix(in oklab, var(--accent-ink) 86%, var(--foreground) 14%);
 }
 
-.app-space-dialog-foot .button--primary[data-disabled] {
+.app-name-dialog-foot .button--primary[data-disabled] {
   background: var(--default);
   color: color-mix(in oklab, var(--muted) 72%, transparent);
   opacity: 1;

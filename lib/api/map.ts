@@ -170,9 +170,10 @@ function toFeature(api: ApiFeature): MapFeature | null {
   if (!path) return null;
 
   const id = String(api.id);
-  if (api.kind === 1) return { id, kind: "point", coord: path[0] };
-  if (api.kind === 2) return { id, kind: "line", path };
-  if (api.kind === 3) return { id, kind: "area", path };
+  const name = api.name ?? undefined;
+  if (api.kind === 1) return { id, name, kind: "point", coord: path[0] };
+  if (api.kind === 2) return { id, name, kind: "line", path };
+  if (api.kind === 3) return { id, name, kind: "area", path };
   return null;
 }
 
@@ -372,7 +373,7 @@ export async function createFeature(
       layerId: toApiId(payload.layerId, "图层"),
       kind,
       geom,
-      name: payload.name,
+      name: payload.name ?? payload.feature.name,
       properties: payload.properties,
     },
     options,
@@ -388,7 +389,7 @@ export async function updateFeature(
   await request.put<ApiFeature>(
     `/map/features/${toApiId(id, "要素")}`,
     {
-      name: payload.name,
+      name: payload.name ?? payload.feature?.name,
       geom: payload.feature ? toApiGeom(payload.feature).geom : undefined,
       properties: payload.properties,
       sort: payload.sort,

@@ -7,9 +7,17 @@ export interface AMapMouseEvent {
   lnglat?: AMapLngLat;
 }
 
-/** 所有覆盖物的公共能力：挂到地图上 / 从地图上摘掉 */
+export interface AMapOverlayEvent {
+  originEvent?: MouseEvent;
+  stopPropagation?: () => void;
+}
+
+/** 所有覆盖物的公共能力：挂到地图上 / 从地图上摘掉 / 改样式 / 点选 */
 export interface AMapOverlay {
   setMap: (map: unknown) => void;
+  on?: (event: string, handler: (e: AMapOverlayEvent) => void) => void;
+  off?: (event: string, handler: (e: AMapOverlayEvent) => void) => void;
+  setOptions?: (options: Record<string, unknown>) => void;
 }
 
 /** 线、面这类需要整体换路径的覆盖物 */

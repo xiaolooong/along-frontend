@@ -26,10 +26,14 @@ export const GUEST_LAYER_LIMIT = 3;
 /** 游客每个图层最多几个要素（点 / 线 / 面合计） */
 export const GUEST_FEATURE_LIMIT = 5;
 
-/** 新建要素时传的东西：去掉 id，也不带图层注入的 color */
-export type NewFeature =
+/** 新建 / 更新要素时传的东西：去掉 id，也不带图层注入的 color */
+export type NewFeature = (
   | { kind: "point"; coord: [number, number] }
-  | { kind: "line" | "area"; path: [number, number][] };
+  | { kind: "line" | "area"; path: [number, number][] }
+) & {
+  /** 用户命名的要素名称；为空时由列表给兜底名 */
+  name?: string;
+};
 
 export interface MapStore {
   readonly mode: StoreMode;
@@ -54,13 +58,17 @@ export interface MapStore {
   createFeature(layerId: string, feature: NewFeature): Promise<MapFeature>;
   /** 改已存在要素的几何；kind 不变 */
   updateFeature(id: string, feature: NewFeature): Promise<void>;
+  /** 只改要素名称，不动几何 */
+  renameFeature(id: string, name: string): Promise<void>;
   /** 删掉单个要素（清空整层用 clearLayer） */
   deleteFeature(id: string): Promise<void>;
 }
 
 /** 把带 id 的要素还原成「要画的东西」，用于再次提交 */
 export function toNewFeature(feature: MapFeature): NewFeature {
-  return feature.kind === "point"
-    ? { kind: "point", coord: feature.coord }
-    : { kind: feature.kind, path: feature.path };
+  const base =
+    feature.kind === "point"
+      ? { kind: "point" as const, coord: feature.coord }
+      : { kind: feature.kind, path: feature.path };
+  return feature.name ? { ...base, name: feature.name } : base;
 }

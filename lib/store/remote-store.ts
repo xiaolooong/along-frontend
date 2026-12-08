@@ -65,11 +65,15 @@ export function createRemoteStore(): MapStore {
     },
 
     createFeature(layerId, feature) {
-      return createFeatureApi({ layerId, feature });
+      return createFeatureApi({ layerId, feature, name: feature.name });
     },
 
     async updateFeature(id, feature) {
-      await updateFeatureApi(id, { feature });
+      await updateFeatureApi(id, { feature, name: feature.name });
+    },
+
+    async renameFeature(id, name) {
+      await updateFeatureApi(id, { name });
     },
 
     async deleteFeature(id) {

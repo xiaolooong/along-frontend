@@ -9,6 +9,7 @@ import MapToolbar from "@/components/map/MapToolbar";
 import MapSpacePanel, {
   type MapSpaceActions,
 } from "@/components/map/MapSpacePanel";
+import NameDialog from "@/components/ui/NameDialog";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { resolveStore } from "@/lib/store";
 import {
@@ -20,7 +21,11 @@ import {
 } from "@/lib/store/types";
 import { showMessage } from "@/lib/toast";
 import type { MapLayer, MapSpace } from "@/types/map-space";
-import type { DrawTool, MapFeature } from "@/types/map-feature";
+import {
+  featureDisplayName,
+  type DrawTool,
+  type MapFeature,
+} from "@/types/map-feature";
 
 // 绘制中的操作提示：只在工具激活时出现，随工具切换
 const TOOL_HINT: Record<Exclude<DrawTool, null>, string> = {
@@ -28,6 +33,11 @@ const TOOL_HINT: Record<Exclude<DrawTool, null>, string> = {
   line: "单击加节点，双击结束，Esc 取消",
   area: "单击加节点，双击闭合，Esc 取消",
 };
+
+/** 命名弹窗的两种来源：刚画完的要素 / 已有要素重命名 */
+type NameTarget =
+  | { mode: "create"; layerId: string; feature: MapFeature }
+  | { mode: "rename"; layerId: string; feature: MapFeature };
 
 export default function MapPage() {
   // 指针所在的 GCJ-02 经纬度；地图就绪前为 null，浮窗不渲染
@@ -47,6 +57,12 @@ export default function MapPage() {
   const [spaces, setSpaces] = useState<MapSpace[]>([]);
   const [activeSpaceId, setActiveSpaceId] = useState<string | null>(null);
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
+  // 当前选中的要素；地图覆盖物和左侧列表共用这一份状态
+  const [selectedFeatureId, setSelectedFeatureId] = useState<string | null>(
+    null,
+  );
+  // 命名弹窗的目标：新建要素时带临时几何，重命名时带原要素
+  const [nameTarget, setNameTarget] = useState<NameTarget | null>(null);
 
   const activeSpace = spaces.find((space) => space.id === activeSpaceId) ?? null;
   const activeLayer =
@@ -79,8 +95,17 @@ export default function MapPage() {
         out.push({ ...feature, color: layer.color });
       }
     }
+    // 命名弹窗打开时先把刚画完的要素预览出来；取消命名就消失
+    if (nameTarget?.mode === "create") {
+      const owner = activeSpace.layers.find(
+        (layer) => layer.id === nameTarget.layerId,
+      );
+      if (owner?.visible) {
+        out.push({ ...nameTarget.feature, color: owner.color });
+      }
+    }
     return out;
-  }, [activeSpace]);
+  }, [activeSpace, nameTarget]);
 
   // 切空间就把视野跳到该空间的数据范围；空空间返回 null，地图不动
   const focus = useMemo(() => {
@@ -112,6 +137,7 @@ export default function MapPage() {
         const first = data[0] ?? null;
         setActiveSpaceId(first?.id ?? null);
         setActiveLayerId(first?.layers[0]?.id ?? null);
+        setSelectedFeatureId(null);
 
         // 导入结果走全局提示：首页没有地图视图，用行内 notice 会看不见
         if (resolved.migrated && resolved.migrated.spaces > 0) {
@@ -160,6 +186,51 @@ export default function MapPage() {
     });
   };
 
+  /** 选中要素：同步把空间 / 图层切过去，面板和地图看到的是同一份 */
+  const selectFeature = (id: string) => {
+    const found = findFeature(spaces, id);
+    if (!found) return;
+    setActiveSpaceId(found.space.id);
+    setActiveLayerId(found.layer.id);
+    setSelectedFeatureId(id);
+    setTool(null);
+  };
+
+  /**
+   * 命名弹窗提交：create 先落库再补进图层，rename 只更新名称。
+   * 失败时异常继续往上抛，弹窗留在原地显示原因。
+   */
+  const submitName = async (value: string) => {
+    if (!store || !nameTarget) return;
+    const { mode, layerId, feature } = nameTarget;
+
+    if (mode === "create") {
+      const saved = await store.createFeature(layerId, {
+        ...toNewFeature(feature),
+        name: value,
+      });
+      patchLayer(layerId, (layer) => ({
+        ...layer,
+        features: [...layer.features, saved],
+      }));
+      setActiveLayerId(layerId);
+      setSelectedFeatureId(saved.id);
+      // 命名是一个完整动作：点工具也在这里收起来，接着可以直接点选
+      setTool(null);
+    } else {
+      await store.renameFeature(feature.id, value);
+      patchLayer(layerId, (layer) => ({
+        ...layer,
+        features: layer.features.map((item) =>
+          item.id === feature.id ? { ...item, name: value } : item,
+        ),
+      }));
+      setSelectedFeatureId(feature.id);
+    }
+
+    setNameTarget(null);
+  };
+
   /** 游客撞到上限时的统一提示；文案与本地仓储兜底抛错保持一致 */
   const promptLoginFor = (what: string) => {
     showMessage("warning", `登录后才能继续新增${what}`);
@@ -183,6 +254,7 @@ export default function MapPage() {
       promptLoginFor("要素");
       return;
     }
+    setSelectedFeatureId(null);
     setTool(next);
   };
 
@@ -192,11 +264,43 @@ export default function MapPage() {
       const next = spaces.find((space) => space.id === id) ?? null;
       setActiveSpaceId(id);
       setActiveLayerId(next?.layers[0]?.id ?? null);
+      setSelectedFeatureId(null);
       setTool(null);
     },
     selectLayer: (id) => {
       setActiveLayerId(id);
+      setSelectedFeatureId(null);
       setTool(null);
+    },
+    selectFeature,
+
+    renameFeature: (id) => {
+      const found = findFeature(spaces, id);
+      if (!found) return;
+      setNameTarget({
+        mode: "rename",
+        layerId: found.layer.id,
+        feature: found.feature,
+      });
+    },
+
+    deleteFeature: (id) => {
+      if (!store) return;
+      const found = findFeature(spaces, id);
+      if (!found) return;
+      const ok = window.confirm(
+        `删除要素「${featureDisplayName(found.feature)}」？`,
+      );
+      if (!ok) return;
+
+      run(async () => {
+        await store.deleteFeature(id);
+        patchLayer(found.layer.id, (layer) => ({
+          ...layer,
+          features: layer.features.filter((item) => item.id !== id),
+        }));
+        setSelectedFeatureId((prev) => (prev === id ? null : prev));
+      });
     },
 
     createSpace: (name) => {
@@ -235,11 +339,17 @@ export default function MapPage() {
         `删除空间「${space.name}」？\n将同时删除 ${space.layers.length} 个图层、${total} 个要素，不可恢复。`,
       );
       if (!ok) return;
+      const hadSelected = selectedFeatureId
+        ? space.layers.some((layer) =>
+            layer.features.some((feature) => feature.id === selectedFeatureId),
+          )
+        : false;
 
       run(async () => {
         await store.deleteSpace(id);
         const rest = spaces.filter((item) => item.id !== id);
         setSpaces(rest);
+        if (hadSelected) setSelectedFeatureId(null);
         if (activeSpaceId === id) {
           const first = rest[0] ?? null;
           setActiveSpaceId(first?.id ?? null);
@@ -301,9 +411,16 @@ export default function MapPage() {
 
     clearLayer: (id) => {
       if (!store) return;
+      const target = findLayer(spaces, id);
+      const hadSelected = selectedFeatureId
+        ? (target?.layer.features.some(
+            (feature) => feature.id === selectedFeatureId,
+          ) ?? false)
+        : false;
       run(async () => {
         await store.clearLayer(id);
         patchLayer(id, (layer) => ({ ...layer, features: [] }));
+        if (hadSelected) setSelectedFeatureId(null);
       });
     },
 
@@ -317,6 +434,9 @@ export default function MapPage() {
         `删除图层「${layer.name}」？\n其中 ${layer.features.length} 个要素将一并删除。`,
       );
       if (!ok) return;
+      const hadSelected = selectedFeatureId
+        ? layer.features.some((feature) => feature.id === selectedFeatureId)
+        : false;
 
       run(async () => {
         await store.deleteLayer(id);
@@ -324,6 +444,7 @@ export default function MapPage() {
           ...item,
           layers: item.layers.filter((entry) => entry.id !== id),
         }));
+        if (hadSelected) setSelectedFeatureId(null);
         if (activeLayerId === id) {
           const rest = space.layers.filter((entry) => entry.id !== id);
           setActiveLayerId(rest[0]?.id ?? null);
@@ -340,6 +461,8 @@ export default function MapPage() {
         onCoordChange={setCoord}
         tool={tool}
         features={features}
+        selectedId={selectedFeatureId}
+        onFeatureSelect={selectFeature}
         draftColor={activeLayer?.color}
         focus={focus}
         onFeatureAdd={(feature) => {
@@ -350,17 +473,8 @@ export default function MapPage() {
             setTool(null);
             return;
           }
-          const layerId = activeLayerId;
-          run(async () => {
-            const saved = await store.createFeature(
-              layerId,
-              toNewFeature(feature),
-            );
-            patchLayer(layerId, (layer) => ({
-              ...layer,
-              features: [...layer.features, saved],
-            }));
-          });
+          // 先不落库：弹窗拿到名称后再创建，取消则整笔丢弃
+          setNameTarget({ mode: "create", layerId: activeLayerId, feature });
         }}
         onToolEnd={() => setTool(null)}
       />
@@ -370,6 +484,7 @@ export default function MapPage() {
         spaces={spaces}
         activeSpaceId={activeSpaceId}
         activeLayerId={activeLayerId}
+        selectedFeatureId={selectedFeatureId}
         actions={actions}
         canCreateSpace={!guestSpaceLimitReached}
         onCreateSpaceBlocked={() => promptLoginFor("地图空间")}
@@ -411,6 +526,23 @@ export default function MapPage() {
       ) : notice ? (
         <p className="app-map-hint">{notice}</p>
       ) : null}
+
+      <NameDialog
+        open={nameTarget !== null}
+        onClose={() => {
+          setNameTarget(null);
+          setTool(null);
+        }}
+        onSubmit={submitName}
+        placeholder="请输入要素名称"
+        ariaLabel={nameTarget?.mode === "rename" ? "重命名要素" : "命名要素"}
+        inputLabel="要素名称"
+        initialValue={
+          nameTarget?.mode === "rename" ? (nameTarget.feature.name ?? "") : ""
+        }
+        confirmLabel="保存"
+        maxLength={100}
+      />
     </div>
   );
 }
@@ -423,6 +555,20 @@ function findLayer(
   for (const space of spaces) {
     const layer = space.layers.find((item) => item.id === layerId);
     if (layer) return { space, layer };
+  }
+  return null;
+}
+
+/** 反查要素及其所属空间 / 图层；点选、重命名、删除时都要先定位 */
+function findFeature(
+  spaces: MapSpace[],
+  featureId: string,
+): { space: MapSpace; layer: MapLayer; feature: MapFeature } | null {
+  for (const space of spaces) {
+    for (const layer of space.layers) {
+      const feature = layer.features.find((item) => item.id === featureId);
+      if (feature) return { space, layer, feature };
+    }
   }
   return null;
 }
