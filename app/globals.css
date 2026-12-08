@@ -626,6 +626,38 @@ body {
   border-radius: 999px;
 }
 
+/* 图层色号：紧接图层名称，点击打开颜色弹窗 */
+.app-layer-color {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 1.25rem;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--muted);
+  cursor: var(--cursor-interactive);
+  transition:
+    background-color 0.12s var(--ease),
+    color 0.12s var(--ease);
+}
+
+.app-layer-color:hover {
+  background: var(--default);
+  color: var(--foreground);
+}
+
+.app-layer-color-code {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    monospace;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
 /* 图层下的要素清单：缩进 16，行高 28，显示类型图标与名称 */
 .app-feature-list {
   display: flex;
@@ -2297,6 +2329,47 @@ body {
   font-size: 12px;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.app-color-swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-color-swatch {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: var(--cursor-interactive);
+  transition:
+    transform 0.12s var(--ease),
+    outline-color 0.12s var(--ease);
+}
+
+.app-color-swatch:hover {
+  transform: scale(1.06);
+}
+
+.app-color-swatch.is-selected,
+.app-color-swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.app-color-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.app-color-label {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .app-name-dialog-foot {

@@ -48,6 +48,10 @@ export function createRemoteStore(): MapStore {
       await updateLayer(id, { name });
     },
 
+    async setLayerColor(id, color) {
+      await updateLayer(id, { color });
+    },
+
     async setLayerVisible(id, visible) {
       await updateLayer(id, { visible });
     },

@@ -29,6 +29,7 @@ import {
   type MapFeature,
 } from "@/types/map-feature";
 import CreateSpaceDialog from "@/components/map/CreateSpaceDialog";
+import LayerColorDialog from "@/components/map/LayerColorDialog";
 
 /** 图标尺寸由这里统一给；这些按钮不是 HeroUI Button，不会被它的 svg 规则覆盖 */
 const ICON = { strokeWidth: 1.75 } as const;
@@ -42,6 +43,7 @@ export type MapSpaceActions = {
   deleteSpace: (id: string) => void;
   createLayer: (spaceId: string, name: string) => void;
   renameLayer: (id: string, name: string) => void;
+  setLayerColor: (id: string, color: string) => Promise<void>;
   toggleLayer: (id: string) => void;
   /** 批量显隐某个空间下的全部图层 */
   setLayersVisible: (spaceId: string, visible: boolean) => void;
@@ -69,6 +71,9 @@ type MapSpacePanelProps = {
   onCreateLayerBlocked: () => void;
 };
 
+/** 色号弹窗的目标图层 */
+type ColorTarget = { id: string; name: string; color: string };
+
 /** 同一时刻只允许一处内联编辑 */
 type Editing =
   | { type: "new-layer"; spaceId: string }
@@ -93,6 +98,7 @@ export default function MapSpacePanel({
   );
   const [editing, setEditing] = useState<Editing>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [colorTarget, setColorTarget] = useState<ColorTarget | null>(null);
   const [revealedFor, setRevealedFor] = useState<string | null>(null);
 
   // 切换空间时自动展开新空间。用「渲染期调整状态」而不是 effect，
@@ -360,6 +366,25 @@ export default function MapSpacePanel({
                               aria-hidden
                             />
                             <span className="app-space-name">{layer.name}</span>
+                            <button
+                              className="app-layer-color"
+                              type="button"
+                              aria-label={`修改「${layer.name}」的颜色，当前 ${layer.color}`}
+                              title="修改图层颜色"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setColorTarget({
+                                  id: layer.id,
+                                  name: layer.name,
+                                  color: layer.color,
+                                });
+                              }}
+                              onKeyDown={(event) => event.stopPropagation()}
+                            >
+                              <span className="app-layer-color-code">
+                                {layer.color.toUpperCase()}
+                              </span>
+                            </button>
                             <span className="app-space-count">
                               {layer.features.length}
                             </span>
@@ -524,6 +549,17 @@ export default function MapSpacePanel({
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         onCreate={(name) => actions.createSpace(name)}
+      />
+
+      <LayerColorDialog
+        open={colorTarget !== null}
+        layerName={colorTarget?.name ?? ""}
+        initialValue={colorTarget?.color ?? ""}
+        onClose={() => setColorTarget(null)}
+        onSave={async (color) => {
+          if (!colorTarget) return;
+          await actions.setLayerColor(colorTarget.id, color);
+        }}
       />
     </aside>
   );

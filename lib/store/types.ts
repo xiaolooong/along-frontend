@@ -52,6 +52,8 @@ export interface MapStore {
   /** color 不传时按空间内已有图层数轮转色板 */
   createLayer(spaceId: string, name: string, color?: string): Promise<MapLayer>;
   renameLayer(id: string, name: string): Promise<void>;
+  /** 只改图层颜色；color 用 #RRGGBB */
+  setLayerColor(id: string, color: string): Promise<void>;
   setLayerVisible(id: string, visible: boolean): Promise<void>;
   /** 整个空间批量显隐 */
   setLayersVisible(spaceId: string, visible: boolean): Promise<void>;

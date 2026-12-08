@@ -422,6 +422,12 @@ export default function MapPage() {
       });
     },
 
+    setLayerColor: async (id, color) => {
+      if (!store) return;
+      await store.setLayerColor(id, color);
+      patchLayer(id, (layer) => ({ ...layer, color }));
+    },
+
     // 登录后写后端的 show_flag；游客只改当前页面状态
     toggleLayer: (id) => {
       const target = findLayer(spaces, id);

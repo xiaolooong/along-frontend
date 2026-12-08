@@ -269,6 +269,12 @@ export function createLocalStore(): MapStore {
       });
     },
 
+    async setLayerColor(id, color) {
+      mutate((snapshot) => {
+        findLayer(snapshot, id).layer.color = color;
+      });
+    },
+
     async setLayerVisible(id, visible) {
       mutate((snapshot) => {
         findLayer(snapshot, id).layer.visible = visible;
