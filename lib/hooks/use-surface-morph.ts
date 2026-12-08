@@ -9,7 +9,9 @@ type ElementRef = { readonly current: Element | null };
 type MorphArgs = {
   sourceRef: ElementRef;
   targetRef: ElementRef;
-  /** 同步挂载目标；调用方把源/目标设为不可见，交给 morph 表面显示 */
+  /** 跟着表面一起裁剪的内容容器；通常就是最终面板 */
+  clipRef?: { readonly current: HTMLElement | null };
+  /** 同步挂载目标；调用方把源/目标表面设为透明，交给 morph 表面显示 */
   prepare: () => void;
   onDone?: () => void;
 };
@@ -22,7 +24,7 @@ type UseSurfaceMorphOptions = {
 /**
  * 触发一次「源元素 ↔ 目标面板」的表面 morph。
  *
- * 调用方在 prepare 里同步挂载目标并隐藏源/目标；onDone 里恢复最终状态。
+ * 调用方在 prepare 里同步挂载目标并让表面透明；onDone 里恢复最终状态。
  * 目标必须在 prepare 之后同步存在，所以这里用 flushSync 强制提交再测量。
  */
 export function useSurfaceMorph({
@@ -40,7 +42,7 @@ export function useSurfaceMorph({
   );
 
   const morph = useCallback(
-    ({ sourceRef, targetRef, prepare, onDone }: MorphArgs) => {
+    ({ sourceRef, targetRef, clipRef, prepare, onDone }: MorphArgs) => {
       const source = sourceRef.current;
       const from = source?.getBoundingClientRect();
       const sourceStyle = source ? window.getComputedStyle(source) : null;
@@ -61,6 +63,7 @@ export function useSurfaceMorph({
         from,
         to: target.getBoundingClientRect(),
         target,
+        clipTarget: clipRef?.current,
         fromRadius,
         duration,
         zIndex,

@@ -1418,8 +1418,15 @@ body {
   box-shadow: none;
 }
 
-/* 打开/关闭过程中由 morph 表面承担外观，面板与入口先隐藏 */
-.app-heat-panel.is-morphing,
+/* 动画期间面板表面透明、内容保留；由 morph 表面画背景，clip-path 裁内容 */
+.app-heat-panel.is-morphing {
+  z-index: 36;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+
 .app-heat-entry.is-morphing {
   opacity: 0;
   pointer-events: none;

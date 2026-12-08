@@ -187,6 +187,7 @@ export default function HeatmapPage() {
     morph({
       sourceRef: panelRef,
       targetRef: entryRef,
+      clipRef: panelRef,
       prepare: () => {
         setPanelMorphing(true);
         setPanelClosing(true);
@@ -204,6 +205,7 @@ export default function HeatmapPage() {
     morph({
       sourceRef: entryRef,
       targetRef: panelRef,
+      clipRef: panelRef,
       prepare: () => {
         setPanelMorphing(true);
         setPanelOpen(true);

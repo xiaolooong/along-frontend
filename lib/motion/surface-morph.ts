@@ -2,7 +2,8 @@
  * 把一个浮动表面从源矩形 morph 到目标矩形。
  *
  * 只动一个空表面（背景、边框、圆角），不复制内容，所以文字不会被拉伸。
- * 调用方负责在动画开始前把真实面板设为不可见，动画结束后再显示。
+ * 调用方把真实面板设为「背景/边框透明、内容可见」，再传 clipTarget：
+ * 内容会跟着表面尺寸一起用 clip-path 展开/收起。
  */
 
 export type MorphSurfaceOptions = {
@@ -10,6 +11,8 @@ export type MorphSurfaceOptions = {
   to: DOMRect;
   /** 目标元素，用来读取背景 / 边框 / 圆角 / 阴影 */
   target?: Element | null;
+  /** 需要跟着表面裁剪的内容容器（通常是最终面板） */
+  clipTarget?: HTMLElement | null;
   /** 源圆角，默认 8 */
   fromRadius?: number;
   duration?: number;
@@ -33,6 +36,7 @@ export function morphSurface({
   from,
   to,
   target,
+  clipTarget,
   fromRadius = 8,
   duration = DEFAULT_DURATION,
   zIndex = DEFAULT_Z_INDEX,
@@ -48,6 +52,22 @@ export function morphSurface({
   const radiusTo = targetStyle
     ? Number.parseFloat(targetStyle.borderTopLeftRadius) || 12
     : 12;
+
+  const clipRect = clipTarget?.getBoundingClientRect();
+  const clipPathOf = (rect: DOMRect, radius: number) => {
+    if (!clipRect) return "";
+    const top = Math.max(0, Math.round(rect.top - clipRect.top));
+    const left = Math.max(0, Math.round(rect.left - clipRect.left));
+    const right = Math.max(0, Math.round(clipRect.right - rect.right));
+    const bottom = Math.max(0, Math.round(clipRect.bottom - rect.bottom));
+    return `inset(${top}px ${right}px ${bottom}px ${left}px round ${radius}px)`;
+  };
+
+  if (clipTarget && clipRect) {
+    clipTarget.style.clipPath = clipPathOf(from, fromRadius);
+    clipTarget.style.transition = `clip-path ${duration}ms ${EASING}`;
+    void clipTarget.getBoundingClientRect();
+  }
 
   const surface = document.createElement("div");
   surface.className = `app-morph-surface${className ? ` ${className}` : ""}`;
@@ -81,6 +101,9 @@ export function morphSurface({
     surface.style.width = `${to.width}px`;
     surface.style.height = `${to.height}px`;
     surface.style.borderRadius = `${radiusTo}px`;
+    if (clipTarget && clipRect) {
+      clipTarget.style.clipPath = clipPathOf(to, radiusTo);
+    }
   });
 
   let cancelled = false;
