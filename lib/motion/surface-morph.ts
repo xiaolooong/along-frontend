@@ -11,6 +11,12 @@ export type MorphSurfaceOptions = {
   to: DOMRect;
   /** 目标元素，用来读取背景 / 边框 / 圆角 / 阴影 */
   target?: Element | null;
+  /** 目标处于透明态时的回退表面（通常取源元素的样式） */
+  fallbackSurface?: {
+    background?: string;
+    border?: string;
+    boxShadow?: string;
+  };
   /** 需要跟着表面裁剪的内容容器（通常是最终面板） */
   clipTarget?: HTMLElement | null;
   /** 源圆角，默认 8 */
@@ -32,10 +38,19 @@ function reducedMotion(): boolean {
   );
 }
 
+function isTransparent(color: string | undefined): boolean {
+  if (!color || color === "transparent") return true;
+  return (
+    /rgba?\([^)]*,\s*0(?:\.0+)?\)$/.test(color) ||
+    /\/\s*0(?:\.0+)?\)$/.test(color)
+  );
+}
+
 export function morphSurface({
   from,
   to,
   target,
+  fallbackSurface,
   clipTarget,
   fromRadius = 8,
   duration = DEFAULT_DURATION,
@@ -52,6 +67,14 @@ export function morphSurface({
   const radiusTo = targetStyle
     ? Number.parseFloat(targetStyle.borderTopLeftRadius) || 12
     : 12;
+  const targetBackground =
+    targetStyle && !isTransparent(targetStyle.backgroundColor)
+      ? targetStyle.backgroundColor
+      : undefined;
+  const targetHasBorder =
+    !!targetStyle &&
+    Number.parseFloat(targetStyle.borderTopWidth) > 0 &&
+    !isTransparent(targetStyle.borderTopColor);
 
   const clipRect = clipTarget?.getBoundingClientRect();
   const clipPathOf = (rect: DOMRect, radius: number) => {
@@ -74,9 +97,14 @@ export function morphSurface({
   surface.setAttribute("aria-hidden", "true");
 
   surface.style.background =
-    targetStyle?.backgroundColor || "var(--surface)";
-  surface.style.border = targetStyle?.border || "1px solid var(--border)";
-  surface.style.boxShadow = targetStyle?.boxShadow || "none";
+    targetBackground || fallbackSurface?.background || "var(--surface)";
+  surface.style.border = targetHasBorder
+    ? targetStyle?.border || fallbackSurface?.border || "1px solid var(--border)"
+    : fallbackSurface?.border || "1px solid var(--border)";
+  surface.style.boxShadow =
+    targetStyle?.boxShadow && targetStyle.boxShadow !== "none"
+      ? targetStyle.boxShadow
+      : fallbackSurface?.boxShadow || "none";
   surface.style.borderRadius = `${fromRadius}px`;
   surface.style.left = `${from.left}px`;
   surface.style.top = `${from.top}px`;

@@ -63,6 +63,11 @@ export function useSurfaceMorph({
         from,
         to: target.getBoundingClientRect(),
         target,
+        fallbackSurface: {
+          background: sourceStyle?.backgroundColor,
+          border: sourceStyle?.border,
+          boxShadow: sourceStyle?.boxShadow,
+        },
         clipTarget: clipRef?.current,
         fromRadius,
         duration,
