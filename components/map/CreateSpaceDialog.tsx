@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
 import { Button } from "@heroui/react/button";
 import { Input } from "@heroui/react/input";
 import { Modal } from "@heroui/react/modal";
@@ -42,10 +41,6 @@ export default function CreateSpaceDialog({
       <Modal.Backdrop className="app-space-modal-backdrop">
         <Modal.Container className="app-space-modal-container">
           <Modal.Dialog className="app-space-dialog">
-            <Modal.CloseTrigger className="app-space-dialog-close" aria-label="关闭">
-              <X size={16} strokeWidth={1.75} aria-hidden />
-            </Modal.CloseTrigger>
-
             <Modal.Header className="app-space-dialog-head">
               <Modal.Heading className="app-space-dialog-title">
                 新建地图空间
@@ -54,12 +49,16 @@ export default function CreateSpaceDialog({
 
             <Modal.Body className="app-space-dialog-body">
               <label className="app-space-field">
-                <span className="app-space-field-label">空间名称</span>
+                <span className="app-space-field-label">
+                  空间名称
+                  <span className="app-space-field-required" aria-hidden>
+                    *
+                  </span>
+                </span>
                 <Input
                   autoFocus
                   value={name}
                   maxLength={64}
-                  placeholder="输入空间名称"
                   className="app-space-dialog-input"
                   onChange={(event) => setName(event.target.value)}
                   onKeyDown={(event) => {
@@ -73,10 +72,15 @@ export default function CreateSpaceDialog({
             </Modal.Body>
 
             <Modal.Footer className="app-space-dialog-foot">
-              <Button variant="ghost" onPress={close}>
+              <Button variant="ghost" size="lg" onPress={close}>
                 取消
               </Button>
-              <Button variant="primary" onPress={submit} isDisabled={!name.trim()}>
+              <Button
+                variant="primary"
+                size="lg"
+                onPress={submit}
+                isDisabled={!name.trim()}
+              >
                 创建
               </Button>
             </Modal.Footer>

@@ -2114,16 +2114,18 @@ body {
 
 /* ============================================================
    新建地图空间弹窗
-   后续空间参数直接往 dialog-body 里加字段
+   几何按 06-样式规范 §4 / §5 / §8.5：8px 间距、12px 圆角、20px 标题
    ============================================================ */
 .app-space-modal-backdrop {
-  background: rgb(27 26 23 / 0.28);
+  background: rgb(0 0 0 / 0.4);
   backdrop-filter: none;
 }
 
 .app-space-modal-container {
-  width: 100%;
-  max-width: 360px;
+  flex: none;
+  width: min(480px, calc(100vw - 16px));
+  max-width: none;
+  padding: 0;
 }
 
 .app-space-dialog {
@@ -2131,30 +2133,34 @@ body {
   width: 100%;
   max-width: 100%;
   overflow: hidden;
-  /* HeroUI Modal.Dialog 默认 24px padding，会和外层字段间距叠成空荡的大盒子 */
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 12px;
   background: var(--surface);
   color: var(--foreground);
-  box-shadow: 0 16px 40px rgb(27 26 23 / 0.16);
+  box-shadow: 0 8px 24px rgb(27 26 23 / 0.14);
+}
+
+.app-space-modal-container .app-space-dialog {
+  width: 100%;
+  max-width: none;
 }
 
 .app-space-dialog-head {
-  padding: 16px 16px 8px;
+  padding: 8px 8px 0;
 }
 
 .app-space-dialog-title {
   color: var(--foreground);
-  font-size: 0.9375rem;
+  font-size: 20px;
   font-weight: var(--font-weight-medium);
-  line-height: 1.4;
+  line-height: 1.3;
 }
 
 .app-space-dialog-body {
   flex: none;
   margin: 0;
-  padding: 8px 16px;
+  padding: 8px 8px 0;
 }
 
 .app-space-field {
@@ -2164,26 +2170,36 @@ body {
 }
 
 .app-space-field-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.app-space-field-required {
+  color: var(--danger);
 }
 
 .app-space-dialog-input {
+  box-sizing: border-box;
   width: 100%;
-  height: 2.25rem;
-  padding: 0 10px;
+  height: 36px;
+  padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 12px;
   background: var(--surface);
   color: var(--foreground);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 14px;
   outline: none;
 }
 
 .app-space-dialog-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 16%, transparent);
+  outline: 2px solid color-mix(in oklab, var(--accent) 24%, transparent);
+  outline-offset: 2px;
 }
 
 .app-space-dialog-foot {
@@ -2191,26 +2207,12 @@ body {
   justify-content: flex-end;
   gap: 8px;
   margin: 0;
-  padding: 8px 16px 16px;
+  padding: 8px;
 }
 
-.app-space-dialog-close {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  display: grid;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0;
-  border: 0;
-  border-radius: 0.5rem;
-  background: transparent;
-  color: var(--muted);
-  cursor: var(--cursor-interactive);
-}
-
-.app-space-dialog-close:hover {
-  background: var(--default);
-  color: var(--foreground);
+.app-space-dialog-foot button {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 12px;
 }
