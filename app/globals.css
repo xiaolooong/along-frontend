@@ -2114,31 +2114,31 @@ body {
 
 /* ============================================================
    新建地图空间弹窗
-   几何按 06-样式规范 §4 / §5 / §8.5：8px 间距、12px 圆角、20px 标题
+   暖纸表面 + 细线 + 一处蓝色；20px 外边距，控件 10px 圆角
    ============================================================ */
 .app-space-modal-backdrop {
-  background: rgb(0 0 0 / 0.4);
+  background: rgb(27 26 23 / 0.36);
   backdrop-filter: none;
 }
 
 .app-space-modal-container {
   flex: none;
-  width: min(480px, calc(100vw - 16px));
+  width: min(400px, calc(100vw - 24px));
   max-width: none;
-  padding: 0;
+  padding: 16px 0;
 }
 
 .app-space-dialog {
   position: relative;
   width: 100%;
-  max-width: 100%;
+  max-width: none;
   overflow: hidden;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--surface);
   color: var(--foreground);
-  box-shadow: 0 8px 24px rgb(27 26 23 / 0.14);
+  box-shadow: 0 16px 40px rgb(27 26 23 / 0.12);
 }
 
 .app-space-modal-container .app-space-dialog {
@@ -2147,20 +2147,23 @@ body {
 }
 
 .app-space-dialog-head {
-  padding: 8px 8px 0;
+  margin: 0;
+  padding: 20px 20px 0;
 }
 
 .app-space-dialog-title {
+  margin: 0;
   color: var(--foreground);
-  font-size: 20px;
+  font-size: 16px;
   font-weight: var(--font-weight-medium);
-  line-height: 1.3;
+  line-height: 1.5;
+  letter-spacing: 0;
 }
 
 .app-space-dialog-body {
   flex: none;
   margin: 0;
-  padding: 8px 8px 0;
+  padding: 16px 20px 0;
 }
 
 .app-space-field {
@@ -2170,36 +2173,45 @@ body {
 }
 
 .app-space-field-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   color: var(--muted);
   font-size: 12px;
-  line-height: 1.6;
-}
-
-.app-space-field-required {
-  color: var(--danger);
+  line-height: 1.5;
+  letter-spacing: 0;
 }
 
 .app-space-dialog-input {
   box-sizing: border-box;
   width: 100%;
-  height: 36px;
-  padding: 0 8px;
+  height: 40px;
+  padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--surface) 55%, var(--background) 45%);
+  box-shadow: none;
   color: var(--foreground);
   font: inherit;
   font-size: 14px;
+  line-height: 1.5;
   outline: none;
+  transition:
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease),
+    box-shadow 140ms var(--ease);
+}
+
+.app-space-dialog-input::placeholder {
+  color: var(--muted);
+  opacity: 0.55;
+}
+
+.app-space-dialog-input:hover {
+  border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
 }
 
 .app-space-dialog-input:focus {
   border-color: var(--accent);
-  outline: 2px solid color-mix(in oklab, var(--accent) 24%, transparent);
-  outline-offset: 2px;
+  background: var(--surface);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent);
 }
 
 .app-space-dialog-foot {
@@ -2207,12 +2219,49 @@ body {
   justify-content: flex-end;
   gap: 8px;
   margin: 0;
-  padding: 8px;
+  padding: 20px;
 }
 
 .app-space-dialog-foot button {
-  height: 40px;
-  min-height: 40px;
-  padding: 0 8px;
-  border-radius: 12px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0;
+  transition:
+    background-color 140ms var(--ease),
+    color 140ms var(--ease),
+    border-color 140ms var(--ease);
+}
+
+.app-space-dialog-foot button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.app-space-dialog-foot .button--ghost {
+  background: transparent;
+  color: var(--muted);
+}
+
+.app-space-dialog-foot .button--ghost:hover {
+  background: var(--default);
+  color: var(--foreground);
+}
+
+.app-space-dialog-foot .button--primary {
+  background: var(--accent-ink);
+  color: var(--accent-foreground);
+}
+
+.app-space-dialog-foot .button--primary:hover {
+  background: color-mix(in oklab, var(--accent-ink) 86%, var(--foreground) 14%);
+}
+
+.app-space-dialog-foot .button--primary[data-disabled] {
+  background: var(--default);
+  color: color-mix(in oklab, var(--muted) 72%, transparent);
+  opacity: 1;
 }

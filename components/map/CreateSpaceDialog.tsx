@@ -49,16 +49,15 @@ export default function CreateSpaceDialog({
 
             <Modal.Body className="app-space-dialog-body">
               <label className="app-space-field">
-                <span className="app-space-field-label">
-                  空间名称
-                  <span className="app-space-field-required" aria-hidden>
-                    *
-                  </span>
-                </span>
+                <span className="app-space-field-label">空间名称</span>
                 <Input
                   autoFocus
                   value={name}
                   maxLength={64}
+                  aria-required
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="例如：杭州巡检"
                   className="app-space-dialog-input"
                   onChange={(event) => setName(event.target.value)}
                   onKeyDown={(event) => {
@@ -72,12 +71,11 @@ export default function CreateSpaceDialog({
             </Modal.Body>
 
             <Modal.Footer className="app-space-dialog-foot">
-              <Button variant="ghost" size="lg" onPress={close}>
+              <Button variant="ghost" onPress={close}>
                 取消
               </Button>
               <Button
                 variant="primary"
-                size="lg"
                 onPress={submit}
                 isDisabled={!name.trim()}
               >
