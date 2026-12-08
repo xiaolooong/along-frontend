@@ -606,7 +606,7 @@ function messageOf(error: unknown, fallback: string): string {
 }
 
 /**
- * 空间内所有要素的经纬度包围盒；没有要素返回 null（空空间不定位）。
+ * 空间内可见要素的经纬度包围盒；没有可见要素返回 null（不定位）。
  * 单点或近似单点时给一个最小跨度，否则 setBounds 会把地图怼到最大级别。
  */
 const MIN_SPAN = 0.004;
@@ -622,6 +622,8 @@ function spaceBounds(
 
   for (const layer of space.layers) {
     for (const feature of layer.features) {
+      // 隐藏的要素不参与自动定位，否则会被拉到一个看不见数据的范围
+      if (feature.visible === false) continue;
       const points = feature.kind === "point" ? [feature.coord] : feature.path;
       for (const [lng, lat] of points) {
         if (lng < minLng) minLng = lng;
