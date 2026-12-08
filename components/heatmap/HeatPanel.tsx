@@ -88,8 +88,10 @@ type HeatPanelProps = {
   onRamp: (value: HeatRampKey) => void;
   onFiles: (files: File[]) => void;
   panelRef?: Ref<HTMLElement>;
-  /** 打开过程中的表面由 morph 临时层承担，面板本身先隐藏 */
+  /** morph 期间由临时表面承担外观 */
   morphing?: boolean;
+  /** 关闭方向：内容提前淡出，给入口按钮让位 */
+  closing?: boolean;
 };
 
 const TABS: { key: HeatKind; name: string }[] = [
@@ -122,6 +124,7 @@ export default function HeatPanel({
   onFiles,
   panelRef,
   morphing = false,
+  closing = false,
 }: HeatPanelProps) {
   const [over, setOver] = useState(false);
   const hasData = datasets.length > 0;
@@ -137,7 +140,7 @@ export default function HeatPanel({
   return (
     <aside
       ref={panelRef}
-      className={`app-heat-panel${morphing ? " is-morphing" : ""}`}
+      className={`app-heat-panel${morphing ? " is-morphing" : ""}${closing ? " is-closing" : ""}`}
     >
       <header className="app-heat-head">
         <span className="app-heat-title">

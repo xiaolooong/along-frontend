@@ -1427,9 +1427,37 @@ body {
   pointer-events: none;
 }
 
+/* 关闭末段：面板内容先让位，入口按钮内容再淡入，避免空按钮停顿 */
+.app-heat-panel.is-closing .app-heat-head,
+.app-heat-panel.is-closing .app-heat-body {
+  opacity: 0;
+  transition: opacity 70ms var(--ease) 110ms;
+}
+
 .app-heat-entry.is-morphing {
+  z-index: 37;
   opacity: 0;
   pointer-events: none;
+  animation: app-heat-entry-in 50ms var(--ease) 170ms forwards;
+}
+
+@keyframes app-heat-entry-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-heat-panel.is-closing .app-heat-head,
+  .app-heat-panel.is-closing .app-heat-body {
+    opacity: 1;
+    transition: none;
+  }
+
+  .app-heat-entry.is-morphing {
+    opacity: 1;
+    animation: none;
+  }
 }
 
 /* morph 临时表面：只画背景/边框/圆角，不承载内容 */

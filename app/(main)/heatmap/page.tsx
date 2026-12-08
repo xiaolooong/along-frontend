@@ -257,6 +257,7 @@ export default function HeatmapPage() {
       <HeatPanel
         panelRef={panelRef}
         morphing={panelMorphing}
+        closing={panelClosing}
         mode={mode}
         datasets={modeDatasets}
         visibleIds={visibleIds}
