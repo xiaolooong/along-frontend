@@ -517,7 +517,6 @@ body {
 }
 .app-layer-row.is-active {
   background: var(--accent-soft);
-  box-shadow: inset 2px 0 0 var(--accent);
 }
 .app-layer-row.is-active .app-space-name {
   color: var(--accent-ink);
@@ -629,7 +628,7 @@ body {
 
 /* 图层下的要素清单：缩进 16，行高 28，显示类型图标与名称 */
 .app-feature-list {
-  padding: 0 0 4px 16px;
+  padding: 6px 0 4px 16px;
 }
 
 .app-feature-row {
@@ -655,7 +654,6 @@ body {
 
 .app-feature-row.is-selected {
   background: var(--accent-soft);
-  box-shadow: inset 2px 0 0 var(--accent);
   color: var(--accent-ink);
 }
 
