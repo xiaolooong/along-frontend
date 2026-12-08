@@ -381,9 +381,8 @@ export default function MapPage() {
       });
     },
 
-    createLayer: (name) => {
-      if (!store || !activeSpaceId) return;
-      const spaceId = activeSpaceId;
+    createLayer: (spaceId, name) => {
+      if (!store) return;
       // 兜底：输入框已经打开时也不能越界
       if (!canAddLayer(spaceId)) {
         promptLoginFor("图层");
@@ -395,7 +394,9 @@ export default function MapPage() {
           ...space,
           layers: [...space.layers, layer],
         }));
+        setActiveSpaceId(spaceId);
         setActiveLayerId(layer.id);
+        setSelectedFeatureId(null);
         setTool(null);
       });
     },

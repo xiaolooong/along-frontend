@@ -40,7 +40,7 @@ export type MapSpaceActions = {
   createSpace: (name: string) => void;
   renameSpace: (id: string, name: string) => void;
   deleteSpace: (id: string) => void;
-  createLayer: (name: string) => void;
+  createLayer: (spaceId: string, name: string) => void;
   renameLayer: (id: string, name: string) => void;
   toggleLayer: (id: string) => void;
   /** 批量显隐某个空间下的全部图层 */
@@ -259,7 +259,23 @@ export default function MapSpacePanel({
                       <ChevronRight size={12} {...ICON} aria-hidden />
                     )}
                   </span>
-                  <span className="app-space-name">{space.name}</span>
+                  <span className="app-space-name-wrap">
+                    <span className="app-space-name">{space.name}</span>
+                    <button
+                      className="app-space-add-layer"
+                      type="button"
+                      aria-label={`在「${space.name}」下新增图层`}
+                      title="新增图层"
+                      disabled={editing !== null || createOpen}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        requestNewLayer(space.id);
+                      }}
+                      onKeyDown={(event) => event.stopPropagation()}
+                    >
+                      <Plus size={14} {...ICON} aria-hidden />
+                    </button>
+                  </span>
                   <span className="app-space-count">{countFeatures(space)}</span>
 
                   <RowMenu
@@ -493,7 +509,7 @@ export default function MapSpacePanel({
                         placeholder="图层名称，回车确认"
                         onCommit={(name) => {
                           setEditing(null);
-                          actions.createLayer(name);
+                          actions.createLayer(space.id, name);
                         }}
                         onCancel={() => setEditing(null)}
                       />
@@ -504,21 +520,6 @@ export default function MapSpacePanel({
             </div>
           );
         })}
-      </div>
-
-      <div className="app-space-foot">
-        <Button
-          variant="ghost"
-          className="app-space-new-layer"
-          isDisabled={!activeSpace || editing !== null}
-          onPress={() => {
-            if (!activeSpace) return;
-            requestNewLayer(activeSpace.id);
-          }}
-        >
-          <Plus size={16} {...ICON} aria-hidden />
-          新增图层
-        </Button>
       </div>
 
       <CreateSpaceDialog
