@@ -92,6 +92,8 @@ export default function MapPage() {
     for (const layer of activeSpace.layers) {
       if (!layer.visible) continue;
       for (const feature of layer.features) {
+        // 图层显隐是总开关；要素自己的 visible 再单独控制这一条
+        if (feature.visible === false) continue;
         out.push({ ...feature, color: layer.color });
       }
     }
@@ -276,6 +278,28 @@ export default function MapPage() {
       setTool(null);
     },
     selectFeature,
+
+    toggleFeature: (id) => {
+      if (!store) return;
+      const found = findFeature(spaces, id);
+      if (!found) return;
+      const next = found.feature.visible === false;
+      const properties = {
+        ...(found.feature.properties ?? {}),
+        visible: next,
+      };
+      run(async () => {
+        await store.setFeatureVisible(id, next, found.feature.properties);
+        patchLayer(found.layer.id, (layer) => ({
+          ...layer,
+          features: layer.features.map((item) =>
+            item.id === id
+              ? { ...item, visible: next, properties }
+              : item,
+          ),
+        }));
+      });
+    },
 
     renameFeature: (id) => {
       const found = findFeature(spaces, id);

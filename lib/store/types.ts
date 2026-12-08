@@ -33,6 +33,10 @@ export type NewFeature = (
 ) & {
   /** 用户命名的要素名称；为空时由列表给兜底名 */
   name?: string;
+  /** 是否渲染；缺省 true */
+  visible?: boolean;
+  /** 后端扩展属性；可见性使用保留键 visible */
+  properties?: Record<string, unknown>;
 };
 
 export interface MapStore {
@@ -60,15 +64,24 @@ export interface MapStore {
   updateFeature(id: string, feature: NewFeature): Promise<void>;
   /** 只改要素名称，不动几何 */
   renameFeature(id: string, name: string): Promise<void>;
+  /** 只改要素显隐；properties 用于保留其它扩展字段 */
+  setFeatureVisible(
+    id: string,
+    visible: boolean,
+    properties?: Record<string, unknown>,
+  ): Promise<void>;
   /** 删掉单个要素（清空整层用 clearLayer） */
   deleteFeature(id: string): Promise<void>;
 }
 
 /** 把带 id 的要素还原成「要画的东西」，用于再次提交 */
 export function toNewFeature(feature: MapFeature): NewFeature {
-  const base =
+  const base: NewFeature =
     feature.kind === "point"
-      ? { kind: "point" as const, coord: feature.coord }
+      ? { kind: "point", coord: feature.coord }
       : { kind: feature.kind, path: feature.path };
-  return feature.name ? { ...base, name: feature.name } : base;
+  if (feature.name) base.name = feature.name;
+  if (feature.visible !== undefined) base.visible = feature.visible;
+  if (feature.properties) base.properties = feature.properties;
+  return base;
 }

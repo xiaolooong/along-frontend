@@ -48,6 +48,7 @@ export type MapSpaceActions = {
   clearLayer: (id: string) => void;
   deleteLayer: (id: string) => void;
   selectFeature: (id: string) => void;
+  toggleFeature: (id: string) => void;
   renameFeature: (id: string) => void;
   deleteFeature: (id: string) => void;
 };
@@ -348,6 +349,7 @@ export default function MapSpacePanel({
                                 event.stopPropagation();
                                 actions.toggleLayer(layer.id);
                               }}
+                              onKeyDown={(event) => event.stopPropagation()}
                             >
                               {layer.visible ? (
                                 <Eye size={16} {...ICON} aria-hidden />
@@ -399,13 +401,14 @@ export default function MapSpacePanel({
                             {layer.features.map((feature, index) => {
                               const selected =
                                 feature.id === selectedFeatureId;
+                              const hidden = feature.visible === false;
                               const label = featureDisplayName(feature, index);
                               return (
                                 <div
                                   key={feature.id}
                                   className={`app-feature-row${
                                     selected ? " is-selected" : ""
-                                  }`}
+                                  }${hidden ? " is-hidden" : ""}`}
                                   role="button"
                                   tabIndex={0}
                                   data-feature-id={feature.id}
@@ -425,6 +428,29 @@ export default function MapSpacePanel({
                                     actions.selectFeature(feature.id);
                                   }}
                                 >
+                                  <button
+                                    className="app-feature-eye"
+                                    type="button"
+                                    aria-label={
+                                      hidden ? "显示要素" : "隐藏要素"
+                                    }
+                                    title={
+                                      hidden ? "显示该要素" : "隐藏该要素"
+                                    }
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      actions.toggleFeature(feature.id);
+                                    }}
+                                    onKeyDown={(event) =>
+                                      event.stopPropagation()
+                                    }
+                                  >
+                                    {hidden ? (
+                                      <EyeOff size={14} {...ICON} aria-hidden />
+                                    ) : (
+                                      <Eye size={14} {...ICON} aria-hidden />
+                                    )}
+                                  </button>
                                   <span className="app-feature-icon">
                                     <FeatureIcon kind={feature.kind} />
                                   </span>

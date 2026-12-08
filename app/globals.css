@@ -650,6 +650,42 @@ body {
   color: var(--accent-ink);
 }
 
+.app-feature-eye {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--muted);
+  cursor: var(--cursor-interactive);
+  transition:
+    background-color 0.12s var(--ease),
+    color 0.12s var(--ease);
+}
+
+.app-feature-eye:hover {
+  background: var(--default);
+  color: var(--foreground);
+}
+
+.app-feature-row.is-hidden .app-feature-name {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: currentColor;
+}
+
+.app-feature-row.is-hidden .app-feature-icon {
+  opacity: 0.35;
+}
+
+.app-feature-row.is-hidden .app-feature-eye {
+  color: color-mix(in oklab, var(--muted) 60%, transparent);
+}
+
 .app-feature-icon {
   display: grid;
   flex: none;

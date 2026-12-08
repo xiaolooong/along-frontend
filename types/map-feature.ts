@@ -6,6 +6,10 @@ type FeatureBase = {
   id: string;
   /** 用户命名的要素名称；旧数据可能没有 */
   name?: string;
+  /** 是否渲染；缺省为 true。远端持久化在 properties.visible */
+  visible?: boolean;
+  /** 后端扩展属性 JSON；可见性使用保留键 visible */
+  properties?: Record<string, unknown>;
   /** 渲染色，由所属图层决定；缺省时回落到主题主色 */
   color?: string;
 };

@@ -148,6 +148,14 @@ function isCoord(value: unknown): value is [number, number] {
   );
 }
 
+/** properties 是扩展 JSON；只接受对象，数组 / 字符串当作没传 */
+function toProperties(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  return value as Record<string, unknown>;
+}
+
 function toCoordList(geom: unknown): [number, number][] | null {
   if (!Array.isArray(geom) || geom.length === 0) return null;
   const path: [number, number][] = [];
@@ -171,9 +179,17 @@ function toFeature(api: ApiFeature): MapFeature | null {
 
   const id = String(api.id);
   const name = api.name ?? undefined;
-  if (api.kind === 1) return { id, name, kind: "point", coord: path[0] };
-  if (api.kind === 2) return { id, name, kind: "line", path };
-  if (api.kind === 3) return { id, name, kind: "area", path };
+  const properties = toProperties(api.properties);
+  const visible = properties?.visible !== false;
+  if (api.kind === 1) {
+    return { id, name, visible, properties, kind: "point", coord: path[0] };
+  }
+  if (api.kind === 2) {
+    return { id, name, visible, properties, kind: "line", path };
+  }
+  if (api.kind === 3) {
+    return { id, name, visible, properties, kind: "area", path };
+  }
   return null;
 }
 
@@ -374,7 +390,7 @@ export async function createFeature(
       kind,
       geom,
       name: payload.name ?? payload.feature.name,
-      properties: payload.properties,
+      properties: payload.properties ?? payload.feature.properties,
     },
     options,
   );
@@ -391,7 +407,7 @@ export async function updateFeature(
     {
       name: payload.name ?? payload.feature?.name,
       geom: payload.feature ? toApiGeom(payload.feature).geom : undefined,
-      properties: payload.properties,
+      properties: payload.properties ?? payload.feature?.properties,
       sort: payload.sort,
     },
     options,
