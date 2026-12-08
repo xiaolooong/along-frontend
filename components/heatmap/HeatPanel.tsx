@@ -27,6 +27,7 @@ export function HeatEntry({
   label,
   onClick,
   buttonRef,
+  morphing = false,
 }: {
   hasData: boolean;
   count: number;
@@ -35,12 +36,13 @@ export function HeatEntry({
   label: string;
   onClick: () => void;
   buttonRef?: Ref<HTMLButtonElement>;
+  morphing?: boolean;
 }) {
   return (
     <button
       ref={buttonRef}
       type="button"
-      className={`app-heat-entry${hasData ? "" : " is-primary"}`}
+      className={`app-heat-entry${hasData ? "" : " is-primary"}${morphing ? " is-morphing" : ""}`}
       onClick={onClick}
     >
       {hasData ? <Layers aria-hidden /> : <Upload aria-hidden />}

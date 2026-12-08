@@ -1418,22 +1418,11 @@ body {
   box-shadow: none;
 }
 
-/* 打开瞬间由 morph 表面承担外观，面板先隐藏，避免在表面边缘露出 */
-.app-heat-panel.is-morphing {
+/* 打开/关闭过程中由 morph 表面承担外观，面板与入口先隐藏 */
+.app-heat-panel.is-morphing,
+.app-heat-entry.is-morphing {
   opacity: 0;
   pointer-events: none;
-}
-
-.app-heat-panel:not(.is-morphing) .app-heat-head,
-.app-heat-panel:not(.is-morphing) .app-heat-body {
-  animation: app-heat-content-in 140ms var(--ease);
-}
-
-@keyframes app-heat-content-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
 }
 
 /* morph 临时表面：只画背景/边框/圆角，不承载内容 */
@@ -1446,13 +1435,6 @@ body {
   pointer-events: none;
   border-radius: 0.5rem;
   will-change: left, top, width, height, border-radius;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-heat-panel:not(.is-morphing) .app-heat-head,
-  .app-heat-panel:not(.is-morphing) .app-heat-body {
-    animation: none;
-  }
 }
 
 .app-heat-head {

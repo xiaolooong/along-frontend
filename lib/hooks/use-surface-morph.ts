@@ -6,11 +6,11 @@ import { morphSurface } from "@/lib/motion/surface-morph";
 
 type ElementRef = { readonly current: Element | null };
 
-type MorphOpenArgs = {
+type MorphArgs = {
   sourceRef: ElementRef;
   targetRef: ElementRef;
-  /** 同步挂载目标；调用方把目标设为不可见，交给 morph 表面显示 */
-  open: () => void;
+  /** 同步挂载目标；调用方把源/目标设为不可见，交给 morph 表面显示 */
+  prepare: () => void;
   onDone?: () => void;
 };
 
@@ -20,10 +20,10 @@ type UseSurfaceMorphOptions = {
 };
 
 /**
- * 触发一次「源元素 → 目标面板」的表面 morph。
+ * 触发一次「源元素 ↔ 目标面板」的表面 morph。
  *
- * 调用方在 open 里同时挂载目标并把它设为 is-morphing；onDone 里解除隐藏。
- * 目标必须在 open 之后同步存在，所以这里用 flushSync 强制提交再测量。
+ * 调用方在 prepare 里同步挂载目标并隐藏源/目标；onDone 里恢复最终状态。
+ * 目标必须在 prepare 之后同步存在，所以这里用 flushSync 强制提交再测量。
  */
 export function useSurfaceMorph({
   duration = 220,
@@ -39,10 +39,16 @@ export function useSurfaceMorph({
     [],
   );
 
-  const morphOpen = useCallback(
-    ({ sourceRef, targetRef, open, onDone }: MorphOpenArgs) => {
-      const from = sourceRef.current?.getBoundingClientRect();
-      flushSync(open);
+  const morph = useCallback(
+    ({ sourceRef, targetRef, prepare, onDone }: MorphArgs) => {
+      const source = sourceRef.current;
+      const from = source?.getBoundingClientRect();
+      const sourceStyle = source ? window.getComputedStyle(source) : null;
+      const fromRadius = sourceStyle
+        ? Number.parseFloat(sourceStyle.borderTopLeftRadius) || 8
+        : 8;
+
+      flushSync(prepare);
 
       const target = targetRef.current;
       if (!from || !target) {
@@ -55,6 +61,7 @@ export function useSurfaceMorph({
         from,
         to: target.getBoundingClientRect(),
         target,
+        fromRadius,
         duration,
         zIndex,
         onDone: () => {
@@ -71,5 +78,5 @@ export function useSurfaceMorph({
     cancelRef.current = null;
   }, []);
 
-  return { morphOpen, cancel };
+  return { morph, cancel };
 }

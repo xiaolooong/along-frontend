@@ -28,11 +28,12 @@ const EMPTY_LINKS: HeatLink[] = [];
 export default function HeatmapPage() {
   // 面板默认收起，左上角只留入口按钮
   const [panelOpen, setPanelOpen] = useState(false);
-  // 打开瞬间面板先隐藏，由 morph 表面从按钮长成卡片
+  // 打开/关闭过程中面板先隐藏，由 morph 表面承担外观
   const [panelMorphing, setPanelMorphing] = useState(false);
+  const [panelClosing, setPanelClosing] = useState(false);
   const entryRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
-  const { morphOpen, cancel: cancelMorph } = useSurfaceMorph();
+  const { morph } = useSurfaceMorph();
   // 两种数据类型：单点（热力/蜂窝/网格/棱柱）与来回（飞线）
   const [mode, setMode] = useState<HeatKind>("point");
   // 可以导入多个文件：datasets 是全部（两种都放一起），visibleIds 决定哪些参与渲染
@@ -182,23 +183,34 @@ export default function HeatmapPage() {
   }, []);
 
   const closePanel = useCallback(() => {
-    cancelMorph();
-    setPanelMorphing(false);
-    setPanelOpen(false);
-  }, [cancelMorph]);
+    if (!panelOpen || panelClosing || panelMorphing) return;
+    morph({
+      sourceRef: panelRef,
+      targetRef: entryRef,
+      prepare: () => {
+        setPanelMorphing(true);
+        setPanelClosing(true);
+      },
+      onDone: () => {
+        setPanelOpen(false);
+        setPanelClosing(false);
+        setPanelMorphing(false);
+      },
+    });
+  }, [morph, panelClosing, panelMorphing, panelOpen]);
 
   const openPanel = useCallback(() => {
-    if (panelOpen) return;
-    morphOpen({
+    if (panelOpen || panelMorphing || panelClosing) return;
+    morph({
       sourceRef: entryRef,
       targetRef: panelRef,
-      open: () => {
+      prepare: () => {
         setPanelMorphing(true);
         setPanelOpen(true);
       },
       onDone: () => setPanelMorphing(false),
     });
-  }, [morphOpen, panelOpen]);
+  }, [morph, panelClosing, panelMorphing, panelOpen]);
 
   useEffect(() => {
     if (!panelOpen) return;
@@ -227,9 +239,10 @@ export default function HeatmapPage() {
     {/* 底图主题：地图右上角 */}
     <MapThemePicker />
 
-    {!panelOpen ? (
+    {!panelOpen || panelClosing ? (
       <HeatEntry
         buttonRef={entryRef}
+        morphing={panelClosing}
         hasData={hasData}
         count={visibleCount}
         unit={mode === "link" ? " 条" : " 点"}
