@@ -628,6 +628,9 @@ body {
 
 /* 图层下的要素清单：缩进 16，行高 28，显示类型图标与名称 */
 .app-feature-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   padding: 6px 0 4px 16px;
 }
 
