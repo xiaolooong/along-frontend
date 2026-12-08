@@ -61,10 +61,6 @@ export default function MapPage() {
   const [selectedFeatureId, setSelectedFeatureId] = useState<string | null>(
     null,
   );
-  // 要素显隐只是前端展示状态，不进数据库；刷新页面后恢复全部显示
-  const [hiddenFeatureIds, setHiddenFeatureIds] = useState<Set<string>>(
-    () => new Set(),
-  );
   // 命名弹窗的目标：新建要素时带临时几何，重命名时带原要素
   const [nameTarget, setNameTarget] = useState<NameTarget | null>(null);
 
@@ -96,8 +92,8 @@ export default function MapPage() {
     for (const layer of activeSpace.layers) {
       if (!layer.visible) continue;
       for (const feature of layer.features) {
-        // 图层显隐是总开关；要素再按这次会话里的前端隐藏集合过滤
-        if (hiddenFeatureIds.has(feature.id)) continue;
+        // 图层显隐是总开关；要素自己的 visible 再单独控制这一条
+        if (feature.visible === false) continue;
         out.push({ ...feature, color: layer.color });
       }
     }
@@ -111,14 +107,14 @@ export default function MapPage() {
       }
     }
     return out;
-  }, [activeSpace, nameTarget, hiddenFeatureIds]);
+  }, [activeSpace, nameTarget]);
 
   // 切空间就把视野跳到该空间可见要素的范围；没有可见要素返回 null，地图不动
   const focus = useMemo(() => {
     if (!activeSpace) return null;
-    const bounds = spaceBounds(activeSpace, hiddenFeatureIds);
+    const bounds = spaceBounds(activeSpace);
     return bounds ? { key: activeSpace.id, bounds } : null;
-  }, [activeSpace, hiddenFeatureIds]);
+  }, [activeSpace]);
 
   useEffect(() => {
     if (!notice) return;
@@ -145,7 +141,6 @@ export default function MapPage() {
         setActiveLayerId(first?.layers[0]?.id ?? null);
         // 数据源变了（登录 / 退出 / 重新加载），未完成的选中、命名和绘制都作废
         setSelectedFeatureId(null);
-        setHiddenFeatureIds(new Set());
         setNameTarget(null);
         setTool(null);
 
@@ -285,15 +280,33 @@ export default function MapPage() {
     selectFeature,
 
     toggleFeature: (id) => {
-      const hidden = hiddenFeatureIds.has(id);
-      setHiddenFeatureIds((prev) => {
-        const next = new Set(prev);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        return next;
-      });
-      // 隐藏时把选中态一起收掉，避免列表里出现「选中但图上没有」
-      if (!hidden && selectedFeatureId === id) setSelectedFeatureId(null);
+      const found = findFeature(spaces, id);
+      if (!found) return;
+      const next = found.feature.visible === false;
+      const properties = {
+        ...(found.feature.properties ?? {}),
+        visible: next,
+      };
+      const apply = () =>
+        patchLayer(found.layer.id, (layer) => ({
+          ...layer,
+          features: layer.features.map((item) =>
+            item.id === id
+              ? { ...item, visible: next, properties }
+              : item,
+          ),
+        }));
+
+      // 登录后写后端；游客只改当前页面
+      if (store?.mode === "remote") {
+        run(async () => {
+          await store.setFeatureVisible(id, next, found.feature.properties);
+          apply();
+        });
+      } else {
+        apply();
+      }
+      if (!next && selectedFeatureId === id) setSelectedFeatureId(null);
     },
 
     renameFeature: (id) => {
@@ -409,12 +422,22 @@ export default function MapPage() {
       });
     },
 
-    // 图层显隐只改当前页面状态，不写库；刷新后回到加载时的值
+    // 登录后写后端的 show_flag；游客只改当前页面状态
     toggleLayer: (id) => {
       const target = findLayer(spaces, id);
       if (!target) return;
       const next = !target.layer.visible;
-      patchLayer(id, (layer) => ({ ...layer, visible: next }));
+      const apply = () =>
+        patchLayer(id, (layer) => ({ ...layer, visible: next }));
+
+      if (store?.mode === "remote") {
+        run(async () => {
+          await store.setLayerVisible(id, next);
+          apply();
+        });
+      } else {
+        apply();
+      }
       if (
         !next &&
         selectedFeatureId &&
@@ -426,13 +449,23 @@ export default function MapPage() {
       }
     },
 
-    // 批量显隐：面板顶部的眼睛按钮与空间行菜单都用它，同样只改前端
+    // 批量显隐：登录后走后端，游客只改当前页面
     setLayersVisible: (spaceId, visible) => {
       const space = spaces.find((item) => item.id === spaceId);
-      patchSpace(spaceId, (item) => ({
-        ...item,
-        layers: item.layers.map((layer) => ({ ...layer, visible })),
-      }));
+      const apply = () =>
+        patchSpace(spaceId, (item) => ({
+          ...item,
+          layers: item.layers.map((layer) => ({ ...layer, visible })),
+        }));
+
+      if (store?.mode === "remote") {
+        run(async () => {
+          await store.setLayersVisible(spaceId, visible);
+          apply();
+        });
+      } else {
+        apply();
+      }
       if (
         !visible &&
         space &&
@@ -521,7 +554,6 @@ export default function MapPage() {
         activeSpaceId={activeSpaceId}
         activeLayerId={activeLayerId}
         selectedFeatureId={selectedFeatureId}
-        hiddenFeatureIds={hiddenFeatureIds}
         actions={actions}
         canCreateSpace={!guestSpaceLimitReached}
         onCreateSpaceBlocked={() => promptLoginFor("地图空间")}
@@ -623,7 +655,6 @@ const MIN_SPAN = 0.004;
 
 function spaceBounds(
   space: MapSpace,
-  hiddenFeatureIds: Set<string>,
 ): [[number, number], [number, number]] | null {
   let minLng = Infinity;
   let minLat = Infinity;
@@ -634,8 +665,8 @@ function spaceBounds(
   for (const layer of space.layers) {
     if (!layer.visible) continue;
     for (const feature of layer.features) {
-      // 前端隐藏的要素不参与自动定位，否则会被拉到一个看不见数据的范围
-      if (hiddenFeatureIds.has(feature.id)) continue;
+      // 隐藏的要素不参与自动定位，否则会被拉到一个看不见数据的范围
+      if (feature.visible === false) continue;
       const points = feature.kind === "point" ? [feature.coord] : feature.path;
       for (const [lng, lat] of points) {
         if (lng < minLng) minLng = lng;

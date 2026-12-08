@@ -58,7 +58,6 @@ type MapSpacePanelProps = {
   activeSpaceId: string | null;
   activeLayerId: string | null;
   selectedFeatureId: string | null;
-  hiddenFeatureIds: Set<string>;
   actions: MapSpaceActions;
   /** 还能不能新建空间：游客建满一个后为 false，新增入口改为提示登录 */
   canCreateSpace: boolean;
@@ -82,7 +81,6 @@ export default function MapSpacePanel({
   activeSpaceId,
   activeLayerId,
   selectedFeatureId,
-  hiddenFeatureIds,
   actions,
   canCreateSpace,
   onCreateSpaceBlocked,
@@ -419,7 +417,7 @@ export default function MapSpacePanel({
                             {layer.features.map((feature, index) => {
                               const selected =
                                 feature.id === selectedFeatureId;
-                              const hidden = hiddenFeatureIds.has(feature.id);
+                              const hidden = feature.visible === false;
                               const label = featureDisplayName(feature, index);
                               return (
                                 <div
