@@ -47,6 +47,8 @@
   --default: color-mix(in oklab, #1b1a17 5%, transparent);
   --default-soft: color-mix(in oklab, #1b1a17 3%, transparent);
   --accent-soft: color-mix(in oklab, var(--accent) 10%, transparent);
+  /* 同一组菜单的点击区等宽，不随文字长度变化 */
+  --menu-item-width: 4.5rem;
 }
 
 html {
@@ -129,9 +131,11 @@ body {
   position: relative;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
+  width: var(--menu-item-width);
   height: 2.25rem;
-  padding: 0 10px;
+  padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -298,7 +302,6 @@ body {
   }
   .app-nav-item {
     height: 2rem;
-    padding: 0 10px;
   }
   .app-nav-item[data-current="true"]::after {
     right: 10px;
