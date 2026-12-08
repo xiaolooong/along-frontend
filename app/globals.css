@@ -2306,6 +2306,52 @@ body {
   margin-top: 16px;
 }
 
+.app-feature-color-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-color-trigger {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--surface) 60%, var(--background) 40%);
+  cursor: var(--cursor-interactive);
+  transition:
+    background-color 0.12s var(--ease),
+    border-color 0.12s var(--ease);
+}
+
+.app-color-trigger:hover {
+  border-color: color-mix(in oklab, var(--foreground) 20%, transparent);
+  background: var(--surface);
+}
+
+.app-color-preview {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.app-color-hex-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-color-picker-panel {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--surface) 70%, var(--background) 30%);
+}
+
 .app-color-picker {
   display: flex;
   width: 100%;
@@ -2320,11 +2366,6 @@ body {
 .app-color-slider {
   width: 100%;
   margin-top: 12px;
-}
-
-.app-color-hex-input {
-  width: 100%;
-  margin-top: 8px;
 }
 
 .app-color-label {

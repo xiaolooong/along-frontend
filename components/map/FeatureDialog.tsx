@@ -38,6 +38,7 @@ export default function FeatureDialog({
   const [color, setColor] = useState(initialColor);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   // 重新打开时回到调用方给的值
   const [seed, setSeed] = useState({ open, initialName, initialColor });
@@ -52,6 +53,7 @@ export default function FeatureDialog({
       setColor(initialColor);
       setBusy(false);
       setError("");
+      setPickerOpen(false);
     }
   }
 
@@ -59,6 +61,7 @@ export default function FeatureDialog({
     if (busy) return;
     setName("");
     setColor("");
+    setPickerOpen(false);
     setError("");
     onClose();
   };
@@ -122,54 +125,79 @@ export default function FeatureDialog({
 
               <div className="app-feature-color-field">
                 <span className="app-color-label">色号</span>
-                <ColorPicker
-                  className="app-color-picker"
-                  value={color}
-                  onChange={(next) => {
-                    setColor(next.toString("hex").toUpperCase().slice(0, 7));
-                    setError("");
-                  }}
-                >
-                  <ColorArea
-                    aria-label="色盘"
-                    colorSpace="hsb"
-                    xChannel="saturation"
-                    yChannel="brightness"
-                    className="app-color-area"
+                <div className="app-feature-color-row">
+                  <button
+                    type="button"
+                    className="app-color-trigger"
+                    aria-label={pickerOpen ? "收起色盘" : "打开色盘"}
+                    aria-expanded={pickerOpen}
+                    onClick={() => setPickerOpen((prev) => !prev)}
                   >
-                    <ColorArea.Thumb />
-                  </ColorArea>
-                  <ColorSlider
-                    aria-label="色相"
-                    channel="hue"
-                    colorSpace="hsb"
-                    className="app-color-slider"
-                  >
-                    <ColorSlider.Track>
-                      <ColorSlider.Thumb />
-                    </ColorSlider.Track>
-                  </ColorSlider>
-                </ColorPicker>
-                <Input
-                  value={color}
-                  maxLength={7}
-                  aria-label="色号"
-                  autoComplete="off"
-                  spellCheck={false}
-                  disabled={busy}
-                  placeholder="#0485F7"
-                  className="app-name-dialog-input app-color-hex-input"
-                  onChange={(event) => {
-                    setColor(event.target.value);
-                    setError("");
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      void submit();
-                    }
-                  }}
-                />
+                    <span
+                      className="app-color-preview"
+                      style={{
+                        backgroundColor:
+                          normalizeHex(color) ??
+                          normalizeHex(initialColor) ??
+                          "#0485F7",
+                      }}
+                    />
+                  </button>
+                  <Input
+                    value={color}
+                    maxLength={7}
+                    aria-label="色号"
+                    autoComplete="off"
+                    spellCheck={false}
+                    disabled={busy}
+                    placeholder="#0485F7"
+                    className="app-name-dialog-input app-color-hex-input"
+                    onChange={(event) => {
+                      setColor(event.target.value);
+                      setError("");
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        void submit();
+                      }
+                    }}
+                  />
+                </div>
+                {pickerOpen ? (
+                  <div className="app-color-picker-panel">
+                    <ColorPicker
+                      className="app-color-picker"
+                      value={color}
+                      onChange={(next) => {
+                        setColor(
+                          next.toString("hex").toUpperCase().slice(0, 7),
+                        );
+                        setError("");
+                      }}
+                    >
+                      <ColorArea
+                        aria-label="色盘"
+                        colorSpace="hsb"
+                        xChannel="saturation"
+                        yChannel="brightness"
+                        className="app-color-area"
+                      >
+                        <ColorArea.Thumb />
+                      </ColorArea>
+                      <ColorSlider
+                        aria-label="色相"
+                        channel="hue"
+                        colorSpace="hsb"
+                        className="app-color-slider"
+                      >
+                        <ColorSlider.Track>
+                          <ColorSlider.Thumb />
+                        </ColorSlider.Track>
+                      </ColorSlider>
+                    </ColorPicker>
+                  </div>
+                ) : null}
               </div>
 
               {error ? (
