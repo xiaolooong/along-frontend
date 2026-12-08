@@ -2114,16 +2114,17 @@ body {
 
 /* ============================================================
    新建地图空间弹窗
-   暖纸表面 + 细线 + 一处蓝色；20px 外边距，控件 10px 圆角
+   单字段快捷弹窗：无标题，输入框即主体
+   暖纸表面 + 细线 + 一处蓝色；12px 圆角，16px 留白
    ============================================================ */
 .app-space-modal-backdrop {
-  background: rgb(27 26 23 / 0.36);
+  background: rgb(27 26 23 / 0.4);
   backdrop-filter: none;
 }
 
 .app-space-modal-container {
   flex: none;
-  width: min(400px, calc(100vw - 24px));
+  width: min(400px, calc(100vw - 32px));
   max-width: none;
   padding: 16px 0;
 }
@@ -2135,7 +2136,7 @@ body {
   overflow: hidden;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--foreground);
   box-shadow: 0 16px 40px rgb(27 26 23 / 0.12);
@@ -2146,37 +2147,10 @@ body {
   max-width: none;
 }
 
-.app-space-dialog-head {
-  margin: 0;
-  padding: 20px 20px 0;
-}
-
-.app-space-dialog-title {
-  margin: 0;
-  color: var(--foreground);
-  font-size: 16px;
-  font-weight: var(--font-weight-medium);
-  line-height: 1.5;
-  letter-spacing: 0;
-}
-
 .app-space-dialog-body {
   flex: none;
   margin: 0;
-  padding: 16px 20px 0;
-}
-
-.app-space-field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.app-space-field-label {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
-  letter-spacing: 0;
+  padding: 16px 16px 0;
 }
 
 .app-space-dialog-input {
@@ -2185,33 +2159,35 @@ body {
   height: 40px;
   padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: color-mix(in oklab, var(--surface) 55%, var(--background) 45%);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--surface) 60%, var(--background) 40%);
   box-shadow: none;
+  caret-color: var(--accent);
   color: var(--foreground);
   font: inherit;
   font-size: 14px;
   line-height: 1.5;
   outline: none;
   transition:
-    background-color 140ms var(--ease),
-    border-color 140ms var(--ease),
-    box-shadow 140ms var(--ease);
+    background-color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    outline-color 150ms var(--ease);
 }
 
 .app-space-dialog-input::placeholder {
   color: var(--muted);
-  opacity: 0.55;
+  opacity: 0.72;
 }
 
 .app-space-dialog-input:hover {
-  border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+  border-color: color-mix(in oklab, var(--foreground) 20%, transparent);
 }
 
 .app-space-dialog-input:focus {
   border-color: var(--accent);
   background: var(--surface);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent);
+  outline: 2px solid color-mix(in oklab, var(--accent) 24%, transparent);
+  outline-offset: 2px;
 }
 
 .app-space-dialog-foot {
@@ -2219,21 +2195,21 @@ body {
   justify-content: flex-end;
   gap: 8px;
   margin: 0;
-  padding: 20px;
+  padding: 16px;
 }
 
 .app-space-dialog-foot button {
   height: 36px;
   min-height: 36px;
-  padding: 0 14px;
-  border-radius: 10px;
+  padding: 0 16px;
+  border-radius: var(--radius);
   font-size: 14px;
   font-weight: var(--font-weight-medium);
   letter-spacing: 0;
   transition:
-    background-color 140ms var(--ease),
-    color 140ms var(--ease),
-    border-color 140ms var(--ease);
+    background-color 150ms var(--ease),
+    color 150ms var(--ease),
+    border-color 150ms var(--ease);
 }
 
 .app-space-dialog-foot button:focus-visible {
