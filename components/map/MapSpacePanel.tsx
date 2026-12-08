@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button } from "@heroui/react/button";
 import { Dropdown } from "@heroui/react/dropdown";
 import {
   ChevronDown,
@@ -122,13 +123,14 @@ export default function MapSpacePanel({
       <div className="app-space-head">
         <h2 className="app-space-title">地图空间</h2>
         <div className="app-space-head-actions">
-          <button
+          <Button
+            isIconOnly
+            variant="ghost"
+            size="sm"
             className="app-space-add"
-            type="button"
             aria-label={allHidden ? "显示全部图层" : "隐藏全部图层"}
-            title={allHidden ? "显示全部图层" : "隐藏全部图层"}
-            disabled={!activeSpace || activeSpace.layers.length === 0}
-            onClick={() =>
+            isDisabled={!activeSpace || activeSpace.layers.length === 0}
+            onPress={() =>
               activeSpace && actions.setLayersVisible(activeSpace.id, allHidden)
             }
           >
@@ -137,17 +139,18 @@ export default function MapSpacePanel({
             ) : (
               <Eye size={16} {...ICON} aria-hidden />
             )}
-          </button>
-          <button
+          </Button>
+          <Button
+            isIconOnly
+            variant="ghost"
+            size="sm"
             className="app-space-add"
-            type="button"
             aria-label="新增地图空间"
-            title="新增地图空间"
-            onClick={requestNewSpace}
-            disabled={editing !== null}
+            onPress={requestNewSpace}
+            isDisabled={editing !== null}
           >
             <Plus size={16} {...ICON} aria-hidden />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -381,18 +384,18 @@ export default function MapSpacePanel({
       </div>
 
       <div className="app-space-foot">
-        <button
+        <Button
+          variant="ghost"
           className="app-space-new-layer"
-          type="button"
-          disabled={!activeSpace || editing !== null}
-          onClick={() => {
+          isDisabled={!activeSpace || editing !== null}
+          onPress={() => {
             if (!activeSpace) return;
             requestNewLayer(activeSpace.id);
           }}
         >
           <Plus size={16} {...ICON} aria-hidden />
           新增图层
-        </button>
+        </Button>
       </div>
     </aside>
   );
@@ -474,9 +477,13 @@ function Placeholder({
         ) : null}
       </p>
       {actionLabel && onAction ? (
-        <button className="app-space-empty-btn" type="button" onClick={onAction}>
+        <Button
+          variant="ghost"
+          className="app-space-empty-btn"
+          onPress={onAction}
+        >
           {actionLabel}
-        </button>
+        </Button>
       ) : null}
     </div>
   );

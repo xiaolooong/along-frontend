@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Navbar } from "@heroui-pro/react/navbar";
 import AccountArea from "@/components/auth/AccountArea";
 import type { AuthSession } from "@/lib/auth";
@@ -23,14 +22,15 @@ type MapHeaderProps = {
 /**
  * 顶部导航。
  *
- * 三个一级项都是真路由（/ /map /heatmap），用 next/link 跳转：
- * 浏览器前进后退、深链、预取都按 Next 的规则走，不再靠页面里的 view 状态
- * 加 ?view=map 参数模拟切换。
+ * 三个一级项都是真路由（/ /map /heatmap），用 Pro Navbar.Item 承载：
+ * navigate 交给 Next router，保留客户端跳转；当前项用 isCurrent，
+ * HeroUI 会同步 aria-current 与 data-current。
  *
  * 栅格是 1fr / auto / 1fr：右侧列放账号区，导航仍然相对整栏居中。
  */
 export default function MapHeader({ session, onLogin, onLogout }: MapHeaderProps) {
   const pathname = usePathname();
+  const router = useRouter();
 
   return (
     <Navbar
@@ -39,24 +39,20 @@ export default function MapHeader({ session, onLogin, onLogout }: MapHeaderProps
       height="3.5rem"
       maxWidth="full"
       className="app-header-bar"
+      navigate={(href) => router.push(href)}
     >
       <Navbar.Header className="app-header-inner">
         <Navbar.Content className="app-nav-content">
-          {MENU.map((item) => {
-            const current = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="app-nav-item"
-                // 样式靠 data-current 命中（见 globals.css），读屏靠 aria-current
-                data-current={current}
-                aria-current={current ? "page" : undefined}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
+          {MENU.map((item) => (
+            <Navbar.Item
+              key={item.href}
+              href={item.href}
+              isCurrent={pathname === item.href}
+              className="app-nav-item"
+            >
+              {item.label}
+            </Navbar.Item>
+          ))}
         </Navbar.Content>
 
         <div className="app-header-account">
