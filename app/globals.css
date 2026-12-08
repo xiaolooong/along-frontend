@@ -2111,3 +2111,99 @@ body {
     right: 8px;
   }
 }
+
+/* ============================================================
+   新建地图空间弹窗
+   后续空间参数直接往 dialog-body 里加字段
+   ============================================================ */
+.app-space-modal-backdrop {
+  background: rgb(27 26 23 / 0.32);
+  backdrop-filter: none;
+}
+
+.app-space-modal-container {
+  width: min(420px, calc(100vw - 32px));
+}
+
+.app-space-dialog {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 20px 50px rgb(27 26 23 / 0.18);
+}
+
+.app-space-dialog-head {
+  padding: 20px 20px 8px;
+}
+
+.app-space-dialog-title {
+  color: var(--foreground);
+  font-size: 1rem;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
+}
+
+.app-space-dialog-body {
+  padding: 8px 20px 16px;
+}
+
+.app-space-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.app-space-field-label {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.app-space-dialog-input {
+  width: 100%;
+  height: 2.25rem;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  outline: none;
+}
+
+.app-space-dialog-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 16%, transparent);
+}
+
+.app-space-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px 20px;
+  border-top: 1px solid var(--separator);
+}
+
+.app-space-dialog-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--muted);
+  cursor: var(--cursor-interactive);
+}
+
+.app-space-dialog-close:hover {
+  background: var(--default);
+  color: var(--foreground);
+}

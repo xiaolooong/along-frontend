@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { MapSpace } from "@/types/map-space";
 import { countFeatures } from "@/types/map-space";
+import CreateSpaceDialog from "@/components/map/CreateSpaceDialog";
 
 /** 图标尺寸由这里统一给；这些按钮不是 HeroUI Button，不会被它的 svg 规则覆盖 */
 const ICON = { strokeWidth: 1.75 } as const;
@@ -52,7 +53,6 @@ type MapSpacePanelProps = {
 
 /** 同一时刻只允许一处内联编辑 */
 type Editing =
-  | { type: "new-space" }
   | { type: "new-layer"; spaceId: string }
   | { type: "rename-space"; id: string; value: string }
   | { type: "rename-layer"; id: string; value: string }
@@ -73,6 +73,7 @@ export default function MapSpacePanel({
     () => new Set(activeSpaceId ? [activeSpaceId] : []),
   );
   const [editing, setEditing] = useState<Editing>(null);
+  const [createOpen, setCreateOpen] = useState(false);
 
   // 切换空间时自动展开新空间。用「渲染期调整状态」而不是 effect，
   // 否则 setState 会在提交后再次触发渲染，形成级联。
@@ -93,13 +94,13 @@ export default function MapSpacePanel({
     });
   };
 
-  /** 新增空间的唯一入口：建满了就不展开输入框，先让用户知道要登录 */
+  /** 新增空间的唯一入口：建满了就不打开弹窗，先让用户知道要登录 */
   const requestNewSpace = () => {
     if (!canCreateSpace) {
       onCreateSpaceBlocked();
       return;
     }
-    setEditing({ type: "new-space" });
+    setCreateOpen(true);
   };
 
   /** 新增图层的唯一入口：这个空间建满了同样不展开输入框 */
@@ -147,7 +148,7 @@ export default function MapSpacePanel({
             className="app-space-add"
             aria-label="新增地图空间"
             onPress={requestNewSpace}
-            isDisabled={editing !== null}
+            isDisabled={editing !== null || createOpen}
           >
             <Plus size={16} {...ICON} aria-hidden />
           </Button>
@@ -155,26 +156,13 @@ export default function MapSpacePanel({
       </div>
 
       <div className="app-space-list">
-        {spaces.length === 0 && editing?.type !== "new-space" ? (
+        {spaces.length === 0 ? (
           <Placeholder
             icon={<MapIcon size={20} {...ICON} aria-hidden />}
             text="还没有地图空间"
             actionLabel="新建空间"
             onAction={requestNewSpace}
           />
-        ) : null}
-
-        {editing?.type === "new-space" ? (
-          <div className="app-space-row app-space-row--input">
-            <InlineInput
-              placeholder="空间名称，回车确认"
-              onCommit={(name) => {
-                setEditing(null);
-                actions.createSpace(name);
-              }}
-              onCancel={() => setEditing(null)}
-            />
-          </div>
         ) : null}
 
         {spaces.map((space) => {
@@ -397,6 +385,12 @@ export default function MapSpacePanel({
           新增图层
         </Button>
       </div>
+
+      <CreateSpaceDialog
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreate={(name) => actions.createSpace(name)}
+      />
     </aside>
   );
 }
