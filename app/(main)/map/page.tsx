@@ -137,7 +137,10 @@ export default function MapPage() {
         const first = data[0] ?? null;
         setActiveSpaceId(first?.id ?? null);
         setActiveLayerId(first?.layers[0]?.id ?? null);
+        // 数据源变了（登录 / 退出 / 重新加载），未完成的选中、命名和绘制都作废
         setSelectedFeatureId(null);
+        setNameTarget(null);
+        setTool(null);
 
         // 导入结果走全局提示：首页没有地图视图，用行内 notice 会看不见
         if (resolved.migrated && resolved.migrated.spaces > 0) {
