@@ -528,9 +528,17 @@ body {
   /* 用文字自身的灰色画删除线：--border 太浅，2x 下几乎看不见 */
   text-decoration-color: currentColor;
 }
+/* 空间之间留一行气口，展开后的图层仍归在同一组 */
+.app-space-group + .app-space-group {
+  margin-top: 8px;
+}
+
 /* 图层比空间缩进 16，形成两级层次 */
 .app-space-layers {
-  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0 4px 16px;
 }
 
 .app-space-chev {

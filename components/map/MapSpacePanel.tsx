@@ -220,7 +220,7 @@ export default function MapSpacePanel({
           const isActiveSpace = space.id === activeSpaceId;
 
           return (
-            <div key={space.id}>
+            <div key={space.id} className="app-space-group">
               {editing?.type === "rename-space" && editing.id === space.id ? (
                 <div className="app-space-row app-space-row--input">
                   <InlineInput
