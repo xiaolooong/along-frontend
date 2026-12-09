@@ -354,11 +354,6 @@ export default function MapSpacePanel({
                               actions.selectLayer(layer.id);
                             }}
                           >
-                            <span
-                              className="app-layer-dot"
-                              style={{ background: layer.color }}
-                              aria-hidden
-                            />
                             <span className="app-space-name">{layer.name}</span>
                             <span className="app-space-count">
                               {layer.features.length}

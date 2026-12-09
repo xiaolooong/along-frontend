@@ -528,10 +528,6 @@ body {
   /* 用文字自身的灰色画删除线：--border 太浅，2x 下几乎看不见 */
   text-decoration-color: currentColor;
 }
-.app-layer-row.is-hidden .app-layer-dot {
-  opacity: 0.35;
-}
-
 /* 图层比空间缩进 16，形成两级层次 */
 .app-space-layers {
   padding-left: 16px;
@@ -617,13 +613,6 @@ body {
 }
 .app-layer-row.is-hidden .app-layer-eye {
   color: color-mix(in oklab, var(--muted) 45%, var(--surface));
-}
-
-.app-layer-dot {
-  flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 999px;
 }
 
 /* 图层下的要素清单：缩进 16，行高 28，显示类型图标与名称 */
