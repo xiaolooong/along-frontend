@@ -365,7 +365,7 @@ body {
   z-index: 30;
   display: flex;
   flex-direction: column;
-  width: 280px;
+  width: 288px;
   max-height: calc(100% - 32px);
   overflow: hidden;
   border: 1px solid var(--border);
@@ -427,7 +427,7 @@ body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 4px 8px 8px;
+  padding: 6px 8px 8px;
 }
 
 /* 空间名称 + 行内新增图层按钮：按钮紧跟在名称后面 */
@@ -471,59 +471,79 @@ body {
   cursor: not-allowed;
 }
 
-/* 空间行 36 / 图层行 32：行内只有「图标 + 名称 + 计数 + 更多」四段 */
+/* 空间行 32 / 图层行 30 / 要素行 28：行高只做微差，
+   层级主要靠「容器 → 引导线 → 名称缩进 → 字色 / 字重」四段信号 */
 .app-space-row,
 .app-layer-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 2.25rem;
-  padding: 0 8px;
-  border-radius: 0.5rem;
+  padding: 0 6px 0 4px;
+  border-radius: 0.375rem;
   cursor: var(--cursor-interactive);
   user-select: none;
   transition: background-color 0.12s var(--ease), color 0.12s var(--ease);
+}
+.app-space-row {
+  height: 2rem;
+}
+.app-layer-row {
+  height: 1.875rem;
 }
 .app-space-row:hover,
 .app-layer-row:hover {
   background: var(--default);
 }
-/* 当前空间只靠字色与字重，不铺底色——否则会和下方选中的图层叠成两条蓝块 */
+/* 当前空间只改字色：整组已经有浅底，再铺一层会读成两条并列的选中块 */
 .app-space-row.is-active .app-space-name {
   color: var(--accent-ink);
-  font-weight: var(--font-weight-medium);
-}
-
-.app-layer-row {
-  height: 2rem;
 }
 .app-layer-row.is-active {
   background: var(--accent-soft);
 }
 .app-layer-row.is-active .app-space-name {
   color: var(--accent-ink);
-  font-weight: var(--font-weight-medium);
 }
-.app-layer-row.is-hidden .app-space-name {
-  color: var(--muted);
-  text-decoration: line-through;
-  /* 用文字自身的灰色画删除线：--border 太浅，2x 下几乎看不见 */
-  text-decoration-color: currentColor;
+.app-layer-row.is-active .app-space-count {
+  background: var(--surface);
+}
+/* 隐藏态只降整体透明度，不画删除线：中文删除线会盖住字形，还跟「选中」抢注意力 */
+.app-layer-row.is-hidden {
+  opacity: 0.6;
+}
+.app-layer-row.is-hidden:hover {
+  opacity: 1;
+}
+
+/* 空间 = 分组容器：浅底 + 1px 细线把一组图层圈起来，组内组外一眼可分。
+   用 --background 而不是 --default-soft：3% 黑在暖白面板上几乎看不出来 */
+.app-space-group {
+  padding: 4px;
+  border: 1px solid var(--separator);
+  border-radius: 0.5rem;
+  background: var(--background);
+}
+/* 当前空间只给容器描一圈淡主色，不铺蓝底：选中图层已经有一块浅蓝 */
+.app-space-group.is-active {
+  border-color: color-mix(in oklab, var(--accent) 18%, var(--separator));
 }
 /* 空间之间留一行气口，展开后的图层仍归在同一组 */
 .app-space-group + .app-space-group {
   margin-top: 8px;
 }
 
-/* 图层比空间缩进 16，形成两级层次 */
+/* 图层组：左侧 1px 引导线从空间名下延伸到最后一个图层，这是「分层明显」的主信号 */
 .app-space-layers {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 4px 0 4px 16px;
+  gap: 2px;
+  margin-left: 0.875rem;
+  padding: 2px 0 2px 0.4375rem;
+  border-left: 1px solid var(--border);
 }
 
-.app-space-chev {
+.app-space-chev,
+.app-layer-chev {
   display: grid;
   flex: none;
   place-items: center;
@@ -531,24 +551,64 @@ body {
   height: 1rem;
   color: var(--muted);
 }
+/* 图层的折叠箭头比空间小一号，且可以点：两者分开才不会读成同一级 */
+.app-layer-chev {
+  width: 0.75rem;
+  height: 0.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.1875rem;
+  background: transparent;
+  cursor: var(--cursor-interactive);
+  transition: color 0.12s var(--ease);
+}
+.app-layer-chev:hover {
+  color: var(--foreground);
+}
+/* 空图层没有可折叠的内容：箭头藏起来但保留占位，
+   点击落回图层行本身（visibility:hidden 不接指针事件） */
+.app-layer-chev.is-empty {
+  visibility: hidden;
+}
 
 .app-space-name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  color: var(--foreground);
-  font-size: 0.875rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* 空间名是组标题：大一档、加粗、正文色；图层名退成次级灰，
+   这样三级的名字缩进不会被前置图标吃掉 */
+.app-space-row .app-space-name {
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+}
+
+.app-layer-row:not(.is-active):hover .app-space-name {
+  color: var(--foreground);
+}
+
+/* 计数改成小胶囊：等宽数字仍然对齐，但视觉上收成一个「徽标」，
+   不再和名称抢同一条基线 */
 .app-space-count {
   flex: none;
+  min-width: 1rem;
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+  background: var(--default);
   color: var(--muted);
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
+  line-height: 1rem;
+  letter-spacing: 0;
+  text-align: center;
 }
 
 .app-space-more-wrap {
@@ -559,11 +619,11 @@ body {
 .app-space-more {
   display: grid;
   place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.375rem;
+  height: 1.375rem;
   padding: 0;
   border: 0;
-  border-radius: 0.375rem;
+  border-radius: 0.3125rem;
   background: transparent;
   color: var(--muted);
   opacity: 0;
@@ -601,16 +661,15 @@ body {
   background: oklch(0 0 0 / 0.06);
   color: var(--foreground);
 }
-.app-layer-row.is-hidden .app-layer-eye {
-  color: color-mix(in oklab, var(--muted) 45%, var(--surface));
-}
 
-/* 图层下的要素清单：缩进 16，行高 28，显示类型图标与名称 */
+/* 图层下的要素清单：再缩进一级 + 更浅的引导线，形成第三级的「树枝」 */
 .app-feature-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 6px 0 4px 16px;
+  gap: 1px;
+  margin-left: 0.75rem;
+  padding: 2px 0 2px 0.4375rem;
+  border-left: 1px solid color-mix(in oklab, var(--border) 55%, transparent);
 }
 
 .app-feature-row {
@@ -618,15 +677,16 @@ body {
   align-items: center;
   gap: 6px;
   height: 1.75rem;
-  padding: 0 8px;
-  border-radius: 0.5rem;
+  padding: 0 6px 0 4px;
+  border-radius: 0.375rem;
   color: var(--muted);
   font-size: 0.75rem;
   cursor: var(--cursor-interactive);
   user-select: none;
   transition:
     background-color 0.12s var(--ease),
-    color 0.12s var(--ease);
+    color 0.12s var(--ease),
+    opacity 0.12s var(--ease);
 }
 
 .app-feature-row:hover {
@@ -661,18 +721,12 @@ body {
   color: var(--foreground);
 }
 
-.app-feature-row.is-hidden .app-feature-name {
-  color: var(--muted);
-  text-decoration: line-through;
-  text-decoration-color: currentColor;
+/* 隐藏的要素同样只降透明度，鼠标移上去恢复，靠行尾的眼睛图标表达状态 */
+.app-feature-row.is-hidden {
+  opacity: 0.6;
 }
-
-.app-feature-row.is-hidden .app-feature-icon {
-  opacity: 0.35;
-}
-
-.app-feature-row.is-hidden .app-feature-eye {
-  color: color-mix(in oklab, var(--muted) 60%, transparent);
+.app-feature-row.is-hidden:hover {
+  opacity: 1;
 }
 
 .app-feature-icon {
@@ -698,7 +752,8 @@ body {
 
 /* 内联输入：占掉整行，高度与行一致 */
 .app-space-row--input {
-  padding: 0 8px;
+  height: auto;
+  padding: 0 4px;
   cursor: default;
 }
 .app-space-row--input:hover {
@@ -771,7 +826,7 @@ body {
 .app-map-crumb {
   position: absolute;
   top: 16px;
-  left: calc(16px + 280px + 8px);
+  left: calc(16px + 288px + 8px);
   z-index: 20;
   display: flex;
   align-items: center;
@@ -807,8 +862,9 @@ body {
 }
 
 @media (max-width: 900px) {
+  /* 缩进与引导线吃掉约 24px，窄屏把面板补回来，否则图层名只剩三四个字 */
   .app-space-panel {
-    width: 240px;
+    width: 272px;
   }
   /* 卡片一收窄，面包屑就没有立足处了 */
   .app-map-crumb {

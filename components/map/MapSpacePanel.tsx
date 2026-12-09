@@ -94,6 +94,11 @@ export default function MapSpacePanel({
   const [editing, setEditing] = useState<Editing>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [revealedFor, setRevealedFor] = useState<string | null>(null);
+  // 图层折叠反着存：默认全展开，只有用户主动收起的才进集合，
+  // 这样新建图层、读历史草稿都不用额外迁移
+  const [collapsedLayers, setCollapsedLayers] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   // 切换空间时自动展开新空间。用「渲染期调整状态」而不是 effect，
   // 否则 setState 会在提交后再次触发渲染，形成级联。
@@ -105,22 +110,28 @@ export default function MapSpacePanel({
     }
   }
 
-  // 地图上点选要素后，把面板展开到所属空间；同样用渲染期调整
+  // 地图上点选要素后，把面板展开到所属空间与图层；同样用渲染期调整
   const selectedOwner = selectedFeatureId
-    ? (spaces.find((space) =>
-        space.layers.some((layer) =>
+    ? (spaces
+        .flatMap((space) => space.layers.map((layer) => ({ space, layer })))
+        .find(({ layer }) =>
           layer.features.some((feature) => feature.id === selectedFeatureId),
-        ),
-      ) ?? null)
+        ) ?? null)
     : null;
   const revealKey =
     selectedOwner && selectedFeatureId
-      ? `${selectedOwner.id}:${selectedFeatureId}`
+      ? `${selectedOwner.layer.id}:${selectedFeatureId}`
       : null;
   if (revealKey && selectedOwner && revealKey !== revealedFor) {
     setRevealedFor(revealKey);
-    if (!expanded.has(selectedOwner.id)) {
-      setExpanded(new Set(expanded).add(selectedOwner.id));
+    if (!expanded.has(selectedOwner.space.id)) {
+      setExpanded(new Set(expanded).add(selectedOwner.space.id));
+    }
+    // 图层被手动收起时也要打开，否则选中行根本不在 DOM 里，滚不过去
+    if (collapsedLayers.has(selectedOwner.layer.id)) {
+      const next = new Set(collapsedLayers);
+      next.delete(selectedOwner.layer.id);
+      setCollapsedLayers(next);
     }
   }
 
@@ -137,6 +148,15 @@ export default function MapSpacePanel({
 
   const toggleExpanded = (id: string) => {
     setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleLayerExpanded = (id: string) => {
+    setCollapsedLayers((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -220,7 +240,10 @@ export default function MapSpacePanel({
           const isActiveSpace = space.id === activeSpaceId;
 
           return (
-            <div key={space.id} className="app-space-group">
+            <div
+              key={space.id}
+              className={`app-space-group${isActiveSpace ? " is-active" : ""}`}
+            >
               {editing?.type === "rename-space" && editing.id === space.id ? (
                 <div className="app-space-row app-space-row--input">
                   <InlineInput
@@ -258,7 +281,9 @@ export default function MapSpacePanel({
                     )}
                   </span>
                   <span className="app-space-name-wrap">
-                    <span className="app-space-name">{space.name}</span>
+                    <span className="app-space-name" title={space.name}>
+                      {space.name}
+                    </span>
                     <button
                       className="app-space-add-layer"
                       type="button"
@@ -323,6 +348,7 @@ export default function MapSpacePanel({
                   {space.layers.map((layer) => {
                     const isActiveLayer =
                       layer.id === activeLayerId && isActiveSpace;
+                    const layerOpen = !collapsedLayers.has(layer.id);
 
                     return (
                       <Fragment key={layer.id}>
@@ -354,7 +380,33 @@ export default function MapSpacePanel({
                               actions.selectLayer(layer.id);
                             }}
                           >
-                            <span className="app-space-name">{layer.name}</span>
+                            <button
+                              className={`app-layer-chev${
+                                layer.features.length === 0 ? " is-empty" : ""
+                              }`}
+                              type="button"
+                              aria-label={
+                                layerOpen
+                                  ? `收起「${layer.name}」的要素`
+                                  : `展开「${layer.name}」的要素`
+                              }
+                              aria-expanded={layerOpen}
+                              title={layerOpen ? "收起要素" : "展开要素"}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                toggleLayerExpanded(layer.id);
+                              }}
+                              onKeyDown={(event) => event.stopPropagation()}
+                            >
+                              {layerOpen ? (
+                                <ChevronDown size={12} {...ICON} aria-hidden />
+                              ) : (
+                                <ChevronRight size={12} {...ICON} aria-hidden />
+                              )}
+                            </button>
+                            <span className="app-space-name" title={layer.name}>
+                              {layer.name}
+                            </span>
                             <span className="app-space-count">
                               {layer.features.length}
                             </span>
@@ -407,7 +459,7 @@ export default function MapSpacePanel({
                           </div>
                         )}
 
-                        {layer.features.length > 0 ? (
+                        {layerOpen && layer.features.length > 0 ? (
                           <div className="app-feature-list">
                             {layer.features.map((feature, index) => {
                               const selected =
