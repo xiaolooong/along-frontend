@@ -3,6 +3,37 @@ export interface AMapLngLat {
   getLat: () => number;
 }
 
+/** 行政区查询返回的坐标，可能是 LngLat 对象、[lng, lat] 或 "lng,lat" 字符串 */
+export type AMapDistrictLevel =
+  | "country"
+  | "province"
+  | "city"
+  | "district"
+  | "street";
+
+export interface AMapDistrict {
+  name: string;
+  adcode: string;
+  level: AMapDistrictLevel;
+  center?: AMapLngLat;
+  /** 多环边界；具体形态由 amap 版本决定，统一交给 district.ts 归一化 */
+  boundaries?: unknown;
+  districtList?: AMapDistrict[];
+}
+
+export interface AMapDistrictSearchResult {
+  info?: string;
+  infocode?: string;
+  districtList?: AMapDistrict[];
+}
+
+export interface AMapDistrictSearch {
+  search: (
+    keyword: string,
+    callback: (status: string, result?: AMapDistrictSearchResult) => void,
+  ) => void;
+}
+
 export interface AMapMouseEvent {
   lnglat?: AMapLngLat;
 }

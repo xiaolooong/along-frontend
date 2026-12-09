@@ -33,3 +33,41 @@ export function featureDisplayName(feature: MapFeature, index?: number): string 
   const suffix = index === undefined ? "" : ` ${index + 1}`;
   return `未命名${featureKindLabel(feature.kind)}${suffix}`;
 }
+
+export type LngLat = [number, number];
+
+function isLngLat(value: unknown): value is LngLat {
+  return (
+    Array.isArray(value) &&
+    value.length >= 2 &&
+    Number.isFinite(value[0]) &&
+    Number.isFinite(value[1])
+  );
+}
+
+function isRing(value: unknown): value is LngLat[] {
+  return Array.isArray(value) && value.length >= 3 && value.every(isLngLat);
+}
+
+/**
+ * 要素的全部环。
+ *
+ * 普通点 / 线 / 面只有一个 path；行政区把多环存在 properties.rings
+ * （飞地 / 岛屿），渲染与包围盒都要走这里，避免只看主环。
+ */
+export function featureRings(feature: MapFeature): LngLat[][] {
+  if (feature.kind === "point") return [[feature.coord]];
+  if (feature.kind === "line") return [feature.path];
+
+  const rings = feature.properties?.rings;
+  if (Array.isArray(rings)) {
+    const valid = rings.filter(isRing);
+    if (valid.length > 0) return valid;
+  }
+  return [feature.path];
+}
+
+/** 要素全部坐标，用于包围盒 / fitView（含行政区飞地） */
+export function featurePoints(feature: MapFeature): LngLat[] {
+  return featureRings(feature).flat();
+}

@@ -10,6 +10,7 @@ import type {
   AMapOverlayEvent,
 } from "@/types/amap";
 import type { DrawTool, MapFeature } from "@/types/map-feature";
+import { featureRings } from "@/types/map-feature";
 
 // 高德 GCJ-02 坐标，顺序是 [经度, 纬度]（与腾讯的纬度在前相反）
 // 演示数据落在杭州一带，默认视野先停在那里；接后端后改为按数据范围 fitView
@@ -72,25 +73,15 @@ function pointOptions(
   };
 }
 
-/** 线 / 面的覆盖物参数；选中时描边加粗、填充更深 */
-function pathOptions(
-  feature: Extract<MapFeature, { kind: "line" | "area" }>,
+type PathFeature = Extract<MapFeature, { kind: "line" | "area" }>;
+
+/** 线的覆盖物参数；选中时描边加粗 */
+function lineOptions(
+  feature: PathFeature,
   fallback: string,
   selected: boolean,
 ): Record<string, unknown> {
   const color = feature.color ?? fallback;
-  if (feature.kind === "area") {
-    return {
-      path: feature.path,
-      strokeColor: color,
-      strokeWeight: selected ? 3 : 2,
-      strokeOpacity: 1,
-      fillColor: color,
-      fillOpacity: selected ? 0.22 : 0.12,
-      lineJoin: "round",
-      zIndex: selected ? 120 : 100,
-    };
-  }
   return {
     path: feature.path,
     strokeColor: color,
@@ -102,55 +93,105 @@ function pathOptions(
   };
 }
 
-/** 把一条要素画成覆盖物；样式只在这里定义一次，草稿与定稿共用同一套观感 */
-function buildOverlay(
+/** 面的覆盖物参数；行政区按环分别渲染，填充更淡、描边更细 */
+function areaOptions(
+  feature: PathFeature,
+  ring: [number, number][],
+  fallback: string,
+  selected: boolean,
+): Record<string, unknown> {
+  const color = feature.color ?? fallback;
+  const district = feature.properties?.source === "district";
+  return {
+    path: ring,
+    strokeColor: color,
+    strokeWeight: selected ? (district ? 2 : 3) : district ? 1.5 : 2,
+    strokeOpacity: district ? 0.9 : 1,
+    fillColor: color,
+    fillOpacity: selected
+      ? district
+        ? 0.18
+        : 0.22
+      : district
+        ? 0.06
+        : 0.12,
+    lineJoin: "round",
+    zIndex: selected ? (district ? 115 : 120) : district ? 90 : 100,
+  };
+}
+
+/** 把一条要素画成覆盖物数组；行政区每个环一个 Polygon，飞地不会被当成洞 */
+function buildOverlays(
   amap: AmapSdk,
   feature: MapFeature,
   fallback: string,
   selected: boolean,
-): AMapOverlay {
+): AMapOverlay[] {
   if (feature.kind === "point") {
-    return new amap.CircleMarker(pointOptions(feature, fallback, selected));
+    return [new amap.CircleMarker(pointOptions(feature, fallback, selected))];
   }
-  if (feature.kind === "area") {
-    return new amap.Polygon(pathOptions(feature, fallback, selected));
+  if (feature.kind === "line") {
+    return [new amap.Polyline(lineOptions(feature, fallback, selected))];
   }
-  return new amap.Polyline(pathOptions(feature, fallback, selected));
+  return featureRings(feature).map(
+    (ring) => new amap.Polygon(areaOptions(feature, ring, fallback, selected)),
+  );
 }
 
-/** 覆盖物复用时就地改样式；没有 setOptions 时返回 false，由调用方重建 */
+/** 覆盖物复用时就地改样式；任一失败就返回 false，由调用方整组重建 */
 function applyOverlayOptions(
-  overlay: AMapOverlay,
+  overlays: AMapOverlay[],
   feature: MapFeature,
   fallback: string,
   selected: boolean,
 ): boolean {
-  if (!overlay.setOptions) return false;
-  try {
-    overlay.setOptions(
-      feature.kind === "point"
-        ? pointOptions(feature, fallback, selected)
-        : pathOptions(feature, fallback, selected),
-    );
-    return true;
-  } catch {
-    // 个别覆盖物版本不接受就地改样式，交给调用方重建
-    return false;
+  if (feature.kind === "point") {
+    const overlay = overlays[0];
+    if (!overlay?.setOptions) return false;
+    try {
+      overlay.setOptions(pointOptions(feature, fallback, selected));
+      return true;
+    } catch {
+      return false;
+    }
   }
+
+  if (feature.kind === "line") {
+    const overlay = overlays[0];
+    if (!overlay?.setOptions) return false;
+    try {
+      overlay.setOptions(lineOptions(feature, fallback, selected));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  const rings = featureRings(feature);
+  if (overlays.length !== rings.length) return false;
+  return overlays.every((overlay, index) => {
+    if (!overlay.setOptions) return false;
+    try {
+      overlay.setOptions(areaOptions(feature, rings[index], fallback, selected));
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
-/** 判断覆盖物是否需要重建：几何或颜色变了才重建，改名字不动图 */
+/** 判断覆盖物是否需要重建：几何（含全部环）或颜色变了才重建，改名字不动图 */
 function featureSignature(feature: MapFeature): string {
   return JSON.stringify([
     feature.kind,
-    feature.kind === "point" ? feature.coord : feature.path,
+    feature.kind === "point" ? feature.coord : featureRings(feature),
     feature.color ?? null,
   ]);
 }
 
-/** 覆盖物表里的一项：保留签名、选中态与点击回调，方便增量更新 */
-type LiveOverlay = {
-  overlay: AMapOverlay;
+/** 覆盖物表里的一组：行政区一个要素会挂多个 Polygon */
+type LiveOverlayGroup = {
+  overlays: AMapOverlay[];
   signature: string;
   selected: boolean;
   onClick: (event: AMapOverlayEvent) => void;
@@ -179,7 +220,7 @@ export default function AmapMap({
   const toolEndHandler = useRef(onToolEnd);
   // 覆盖物点击时要知道当前是不是在绘制，绘制中不能抢落点
   const toolRef = useRef(tool);
-  const overlaysRef = useRef<Map<string, LiveOverlay>>(new Map());
+  const overlaysRef = useRef<Map<string, LiveOverlayGroup>>(new Map());
   // 记录已经定位过的空间，避免父级重渲染时反复调整视野
   const focusKeyRef = useRef<string | null>(null);
 
@@ -241,8 +282,10 @@ export default function AmapMap({
     const remove = (id: string) => {
       const entry = live.get(id);
       if (!entry) return;
-      entry.overlay.off?.("click", entry.onClick);
-      map.remove(entry.overlay);
+      entry.overlays.forEach((overlay) => {
+        overlay.off?.("click", entry.onClick);
+        map.remove(overlay);
+      });
       live.delete(id);
     };
 
@@ -254,7 +297,7 @@ export default function AmapMap({
 
       if (entry && entry.signature === signature) {
         if (entry.selected === selected) return;
-        if (applyOverlayOptions(entry.overlay, feature, accent, selected)) {
+        if (applyOverlayOptions(entry.overlays, feature, accent, selected)) {
           entry.selected = selected;
           return;
         }
@@ -263,15 +306,17 @@ export default function AmapMap({
         remove(feature.id);
       }
 
-      const overlay = buildOverlay(amap, feature, accent, selected);
+      const overlays = buildOverlays(amap, feature, accent, selected);
       const onClick = () => {
         // 绘制工具激活时，点击属于落点 / 加节点，不抢选中
         if (toolRef.current) return;
         selectHandler.current?.(feature.id);
       };
-      overlay.on?.("click", onClick);
-      live.set(feature.id, { overlay, signature, selected, onClick });
-      map.add(overlay);
+      overlays.forEach((overlay) => {
+        overlay.on?.("click", onClick);
+        map.add(overlay);
+      });
+      live.set(feature.id, { overlays, signature, selected, onClick });
     });
 
     Array.from(live.keys()).forEach((id) => {

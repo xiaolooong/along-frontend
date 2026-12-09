@@ -10,7 +10,12 @@ import MapSpacePanel, {
   type MapSpaceActions,
 } from "@/components/map/MapSpacePanel";
 import FeatureDialog from "@/components/map/FeatureDialog";
+import DistrictPickerDialog from "@/components/map/DistrictPickerDialog";
 import { useAuth } from "@/lib/hooks/use-auth";
+import {
+  loadDistrictBoundary,
+  type DistrictSummary,
+} from "@/lib/amap/district";
 import { resolveStore } from "@/lib/store";
 import {
   GUEST_FEATURE_LIMIT,
@@ -23,7 +28,9 @@ import { showMessage } from "@/lib/toast";
 import type { MapLayer, MapSpace } from "@/types/map-space";
 import {
   featureDisplayName,
+  featurePoints,
   type DrawTool,
+  type LngLat,
   type MapFeature,
 } from "@/types/map-feature";
 
@@ -63,6 +70,14 @@ export default function MapPage() {
   );
   // 命名弹窗的目标：新建要素时带临时几何，重命名时带原要素
   const [nameTarget, setNameTarget] = useState<NameTarget | null>(null);
+  // 行政区选择弹窗
+  const [districtOpen, setDistrictOpen] = useState(false);
+  // 导入行政区后的一次性定位；spaceId 用于切空间时自动让位给空间视野
+  const [mapFocus, setMapFocus] = useState<{
+    key: string;
+    bounds: [[number, number], [number, number]];
+    spaceId: string | null;
+  } | null>(null);
 
   const activeSpace = spaces.find((space) => space.id === activeSpaceId) ?? null;
   const activeLayer =
@@ -110,11 +125,15 @@ export default function MapPage() {
   }, [activeSpace, nameTarget]);
 
   // 切空间就把视野跳到该空间可见要素的范围；没有可见要素返回 null，地图不动
-  const focus = useMemo(() => {
+  const spaceFocus = useMemo(() => {
     if (!activeSpace) return null;
     const bounds = spaceBounds(activeSpace);
     return bounds ? { key: activeSpace.id, bounds } : null;
   }, [activeSpace]);
+
+  // 刚导入的行政区优先于空间视野；切空间后自动回落到空间视野
+  const focus =
+    mapFocus && mapFocus.spaceId === activeSpaceId ? mapFocus : spaceFocus;
 
   useEffect(() => {
     if (!notice) return;
@@ -143,6 +162,7 @@ export default function MapPage() {
         setSelectedFeatureId(null);
         setNameTarget(null);
         setTool(null);
+        setMapFocus(null);
 
         // 导入结果走全局提示：首页没有地图视图，用行内 notice 会看不见
         if (resolved.migrated && resolved.migrated.spaces > 0) {
@@ -276,6 +296,67 @@ export default function MapPage() {
     setTool(next);
   };
 
+  /** 行政区入口：先做图层 / 显隐 / 配额三道前置校验 */
+  const openDistrictPicker = () => {
+    if (!activeLayer) {
+      setNotice("请先在左侧选择或新建图层");
+      return;
+    }
+    if (!activeLayer.visible) {
+      setNotice(`「${activeLayer.name}」已隐藏，先显示再导入`);
+      return;
+    }
+    if (guestFeatureLimitReached) {
+      promptLoginFor("要素");
+      return;
+    }
+    setDistrictOpen(true);
+  };
+
+  /** 选择行政区：拉边界（带缓存）→ 落成当前图层的 area 要素 → 选中并定位 */
+  const pickDistrict = async (item: DistrictSummary) => {
+    if (!store) throw new Error("数据还没准备好，请稍后再试");
+    if (!activeLayer) throw new Error("请先选择图层");
+
+    const duplicate = activeLayer.features.some(
+      (feature) =>
+        feature.properties?.source === "district" &&
+        feature.properties?.adcode === item.adcode,
+    );
+    if (duplicate) throw new Error(`该图层已有「${item.name}」`);
+
+    const boundary = await loadDistrictBoundary(item);
+    const saved = await store.createFeature(activeLayer.id, {
+      kind: "area",
+      path: boundary.rings[0],
+      name: boundary.name,
+      color: activeLayer.color,
+      properties: {
+        source: "district",
+        adcode: boundary.adcode,
+        level: boundary.level,
+        rings: boundary.rings,
+      },
+    });
+
+    patchLayer(activeLayer.id, (layer) => ({
+      ...layer,
+      features: [...layer.features, saved],
+    }));
+    setActiveLayerId(activeLayer.id);
+    setSelectedFeatureId(saved.id);
+    setTool(null);
+
+    const bounds = boundsOfPoints(boundary.rings.flat());
+    if (bounds) {
+      setMapFocus({
+        key: `district:${boundary.adcode}:${Date.now()}`,
+        bounds,
+        spaceId: activeSpace?.id ?? null,
+      });
+    }
+  };
+
   const actions: MapSpaceActions = {
     selectSpace: (id) => {
       if (id === activeSpaceId) return;
@@ -283,11 +364,13 @@ export default function MapPage() {
       setActiveSpaceId(id);
       setActiveLayerId(next?.layers[0]?.id ?? null);
       setSelectedFeatureId(null);
+      setMapFocus(null);
       setTool(null);
     },
     selectLayer: (id) => {
       setActiveLayerId(id);
       setSelectedFeatureId(null);
+      setMapFocus(null);
       setTool(null);
     },
     selectFeature,
@@ -605,7 +688,11 @@ export default function MapPage() {
 
       {/* 绘制工具条：底部居中，只有选中了图层才出现 */}
       {activeLayer ? (
-        <MapToolbar tool={tool} onToolChange={changeTool} />
+        <MapToolbar
+          tool={tool}
+          onToolChange={changeTool}
+          onDistrict={openDistrictPicker}
+        />
       ) : null}
 
       {tool ? (
@@ -624,6 +711,12 @@ export default function MapPage() {
         ariaLabel={nameTarget?.mode === "rename" ? "修改要素" : "命名要素"}
         initialName={nameInitialName}
         initialColor={nameInitialColor}
+      />
+
+      <DistrictPickerDialog
+        open={districtOpen}
+        onClose={() => setDistrictOpen(false)}
+        onPick={pickDistrict}
       />
     </div>
   );
@@ -666,32 +759,23 @@ function messageOf(error: unknown, fallback: string): string {
  */
 const MIN_SPAN = 0.004;
 
-function spaceBounds(
-  space: MapSpace,
+/** 任意点集的包围盒；行政区飞地也走这里 */
+function boundsOfPoints(
+  points: LngLat[],
 ): [[number, number], [number, number]] | null {
+  if (points.length === 0) return null;
+
   let minLng = Infinity;
   let minLat = Infinity;
   let maxLng = -Infinity;
   let maxLat = -Infinity;
-  let count = 0;
 
-  for (const layer of space.layers) {
-    if (!layer.visible) continue;
-    for (const feature of layer.features) {
-      // 隐藏的要素不参与自动定位，否则会被拉到一个看不见数据的范围
-      if (feature.visible === false) continue;
-      const points = feature.kind === "point" ? [feature.coord] : feature.path;
-      for (const [lng, lat] of points) {
-        if (lng < minLng) minLng = lng;
-        if (lng > maxLng) maxLng = lng;
-        if (lat < minLat) minLat = lat;
-        if (lat > maxLat) maxLat = lat;
-        count += 1;
-      }
-    }
+  for (const [lng, lat] of points) {
+    if (lng < minLng) minLng = lng;
+    if (lng > maxLng) maxLng = lng;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
   }
-
-  if (count === 0) return null;
 
   if (maxLng - minLng < MIN_SPAN) {
     const center = (minLng + maxLng) / 2;
@@ -708,4 +792,21 @@ function spaceBounds(
     [minLng, minLat],
     [maxLng, maxLat],
   ];
+}
+
+function spaceBounds(
+  space: MapSpace,
+): [[number, number], [number, number]] | null {
+  const points: LngLat[] = [];
+
+  for (const layer of space.layers) {
+    if (!layer.visible) continue;
+    for (const feature of layer.features) {
+      // 隐藏的要素不参与自动定位，否则会被拉到一个看不见数据的范围
+      if (feature.visible === false) continue;
+      points.push(...featurePoints(feature));
+    }
+  }
+
+  return boundsOfPoints(points);
 }

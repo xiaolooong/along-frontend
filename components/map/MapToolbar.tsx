@@ -3,7 +3,9 @@
 import { Toolbar } from "@heroui/react/toolbar";
 import { ToggleButtonGroup } from "@heroui/react/toggle-button-group";
 import { ToggleButton } from "@heroui/react/toggle-button";
-import { CircleDot, Pentagon, Spline } from "lucide-react";
+import { Separator } from "@heroui/react/separator";
+import { Button } from "@heroui/react/button";
+import { CircleDot, LandPlot, Pentagon, Spline } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { DrawTool } from "@/types/map-feature";
 
@@ -23,15 +25,20 @@ function toTool(key: unknown): DrawTool {
 type MapToolbarProps = {
   tool: DrawTool;
   onToolChange: (tool: DrawTool) => void;
+  onDistrict: () => void;
 };
 
 /**
  * 地图底部的范围标记工具条。
  * Toolbar 负责工具栏语义与方向键漫游，ToggleButtonGroup 单选保证三个工具互斥；
  * 再点一次已选中的工具即取消（selectedKeys 变空）。
- * 三个工具是纯图标按钮，可访问名称由 aria-label 提供。
+ * 行政区是独立动作，不参与绘制状态机，用分隔线和工具组分开。
  */
-export default function MapToolbar({ tool, onToolChange }: MapToolbarProps) {
+export default function MapToolbar({
+  tool,
+  onToolChange,
+  onDistrict,
+}: MapToolbarProps) {
   return (
     <Toolbar className="app-map-toolbar" isAttached aria-label="范围标记工具">
       <ToggleButtonGroup
@@ -52,6 +59,17 @@ export default function MapToolbar({ tool, onToolChange }: MapToolbarProps) {
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
+
+      <Separator className="app-map-tool-divider" />
+
+      <Button
+        className="app-map-district"
+        variant="ghost"
+        aria-label="行政区"
+        onPress={onDistrict}
+      >
+        <LandPlot size={18} strokeWidth={1.75} aria-hidden />
+      </Button>
     </Toolbar>
   );
 }

@@ -302,6 +302,33 @@ body {
   outline-offset: -2px;
 }
 
+/* 分隔线与工具条同高；行政区是独立动作，不和三个绘制工具混成一组 */
+.app-map-tool-divider.separator {
+  align-self: center;
+  height: 20px;
+  margin: 0 4px;
+}
+
+.app-map-district.button {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border-radius: 0.5rem;
+  color: var(--muted);
+}
+
+.app-map-district.button:hover {
+  background: var(--default);
+  color: var(--foreground);
+}
+
+.app-map-district.button[data-focus-visible="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 /* 操作提示：叠在工具条上方，绘制中才出现；不接手势，免得挡住地图 */
 .app-map-hint {
   position: absolute;
@@ -2469,4 +2496,271 @@ body {
   background: var(--default);
   color: color-mix(in oklab, var(--muted) 72%, transparent);
   opacity: 1;
+}
+
+/* ============================================================
+   行政区选择弹窗：搜索 + 级联浏览
+   ============================================================ */
+.app-district-modal-container {
+  flex: none;
+  width: min(440px, calc(100vw - 32px));
+  max-width: none;
+  padding: 16px 0;
+}
+
+.app-district-dialog {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 16px 40px rgb(27 26 23 / 0.12);
+}
+
+.app-district-modal-container .app-district-dialog {
+  width: 100%;
+  max-width: none;
+}
+
+.app-district-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 0;
+}
+
+.app-district-title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.5;
+}
+
+.app-district-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--muted);
+  cursor: var(--cursor-interactive);
+}
+
+.app-district-close:hover {
+  background: var(--default);
+  color: var(--foreground);
+}
+
+.app-district-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.app-district-search {
+  position: relative;
+  padding: 12px 16px 0;
+}
+
+.app-district-search-icon {
+  position: absolute;
+  top: 32px;
+  left: 28px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.app-district-search-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px 0 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--surface) 55%, var(--background) 45%);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  outline: none;
+  transition:
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease),
+    box-shadow 140ms var(--ease);
+}
+
+.app-district-search-input::placeholder {
+  color: var(--muted);
+  opacity: 0.62;
+}
+
+.app-district-search-input:hover {
+  border-color: color-mix(in oklab, var(--foreground) 20%, transparent);
+}
+
+.app-district-search-input:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent);
+}
+
+.app-district-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 16px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.app-district-crumb {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: var(--cursor-interactive);
+}
+
+.app-district-crumb:hover {
+  color: var(--foreground);
+}
+
+.app-district-crumb-sep {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.app-district-search-tag {
+  margin-left: 6px;
+  color: var(--accent-ink);
+}
+
+.app-district-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  padding: 8px;
+  overflow-y: auto;
+}
+
+.app-district-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 2.75rem;
+  padding: 6px 8px;
+  border-radius: 0.5rem;
+  cursor: var(--cursor-interactive);
+  transition: background-color 0.12s var(--ease);
+}
+
+.app-district-row:hover,
+.app-district-row.is-active {
+  background: var(--default);
+}
+
+.app-district-row.is-busy {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.app-district-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.app-district-name {
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-district-meta {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-district-drill {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: var(--cursor-interactive);
+  transition:
+    background-color 0.12s var(--ease),
+    color 0.12s var(--ease),
+    opacity 0.12s var(--ease);
+}
+
+.app-district-row:hover .app-district-drill,
+.app-district-row.is-active .app-district-drill {
+  opacity: 1;
+}
+
+.app-district-drill:hover {
+  background: var(--default);
+  color: var(--foreground);
+}
+
+.app-district-drill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.app-district-status {
+  margin: 0;
+  padding: 20px 8px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.app-district-error {
+  margin: 0;
+  padding: 0 16px 8px;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.app-district-hint {
+  margin: 0;
+  padding: 8px 16px 16px;
+  border-top: 1px solid var(--separator);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }

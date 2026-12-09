@@ -10,7 +10,13 @@
  * 3. HeatMap 是异步插件，只有 plugin("AMap.HeatMap") 的回调里才有构造器；
  * 4. Loca 必须排在 JS API 之后加载（它读 window.AMap），且自带一份 key。
  */
-import type { AMapMapInstance, AMapOverlay, AMapShape } from "@/types/amap";
+import type {
+  AMapDistrictLevel,
+  AMapDistrictSearch,
+  AMapMapInstance,
+  AMapOverlay,
+  AMapShape,
+} from "@/types/amap";
 
 const RAW_KEY = process.env.NEXT_PUBLIC_AMAP_KEY?.trim();
 const RAW_SECRET = process.env.NEXT_PUBLIC_AMAP_SECURITY_CODE?.trim();
@@ -43,6 +49,12 @@ export type AmapSdk = {
   CircleMarker: new (options: Record<string, unknown>) => AMapOverlay;
   Polyline: new (options: Record<string, unknown>) => AMapShape;
   Polygon: new (options: Record<string, unknown>) => AMapShape;
+  /** 行政区查询插件，plugin("AMap.DistrictSearch") 回调后才挂上来 */
+  DistrictSearch?: new (options: {
+    level: AMapDistrictLevel;
+    subdistrict: number;
+    extensions: "base" | "all";
+  }) => AMapDistrictSearch;
   plugin: (name: string | string[], callback: () => void) => void;
   /** 仅 plugin("AMap.HeatMap") 回调后存在 */
   HeatMap?: new (

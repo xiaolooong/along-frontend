@@ -16,6 +16,7 @@ import {
   Eye,
   EyeOff,
   Layers,
+  LandPlot,
   Map as MapIcon,
   MoreHorizontal,
   Pentagon,
@@ -496,7 +497,7 @@ export default function MapSpacePanel({
                                     className="app-feature-icon"
                                     style={{ color: featureColor }}
                                   >
-                                    <FeatureIcon kind={feature.kind} />
+                                    <FeatureIcon feature={feature} />
                                   </span>
                                   <span className="app-feature-name">
                                     {label}
@@ -580,11 +581,14 @@ export default function MapSpacePanel({
   );
 }
 
-/** 要素类型图标：点 / 线 / 面，尺寸与行高对齐 */
-function FeatureIcon({ kind }: { kind: MapFeature["kind"] }) {
+/** 要素类型图标：点 / 线 / 面；行政区来源的 area 用 LandPlot 区分 */
+function FeatureIcon({ feature }: { feature: MapFeature }) {
   const props = { size: 12, ...ICON, "aria-hidden": true } as const;
-  if (kind === "point") return <CircleDot {...props} />;
-  if (kind === "line") return <Spline {...props} />;
+  if (feature.properties?.source === "district") {
+    return <LandPlot {...props} />;
+  }
+  if (feature.kind === "point") return <CircleDot {...props} />;
+  if (feature.kind === "line") return <Spline {...props} />;
   return <Pentagon {...props} />;
 }
 
