@@ -3,9 +3,7 @@
 import { Toolbar } from "@heroui/react/toolbar";
 import { ToggleButtonGroup } from "@heroui/react/toggle-button-group";
 import { ToggleButton } from "@heroui/react/toggle-button";
-import { Separator } from "@heroui/react/separator";
-import { Button } from "@heroui/react/button";
-import { CircleDot, Pentagon, Spline, Trash2 } from "lucide-react";
+import { CircleDot, Pentagon, Spline } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { DrawTool } from "@/types/map-feature";
 
@@ -25,9 +23,6 @@ function toTool(key: unknown): DrawTool {
 type MapToolbarProps = {
   tool: DrawTool;
   onToolChange: (tool: DrawTool) => void;
-  /** 已定稿的要素数量，决定「清除」是否可用 */
-  count: number;
-  onClear: () => void;
 };
 
 /**
@@ -36,7 +31,7 @@ type MapToolbarProps = {
  * 再点一次已选中的工具即取消（selectedKeys 变空）。
  * 三个工具是纯图标按钮，可访问名称由 aria-label 提供。
  */
-export default function MapToolbar({ tool, onToolChange, count, onClear }: MapToolbarProps) {
+export default function MapToolbar({ tool, onToolChange }: MapToolbarProps) {
   return (
     <Toolbar className="app-map-toolbar" isAttached aria-label="范围标记工具">
       <ToggleButtonGroup
@@ -57,18 +52,6 @@ export default function MapToolbar({ tool, onToolChange, count, onClear }: MapTo
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
-
-      <Separator className="app-map-tool-divider" />
-
-      <Button
-        className="app-map-clear"
-        variant="ghost"
-        isDisabled={count === 0}
-        onPress={onClear}
-      >
-        <Trash2 strokeWidth={1.75} aria-hidden />
-        清除
-      </Button>
     </Toolbar>
   );
 }

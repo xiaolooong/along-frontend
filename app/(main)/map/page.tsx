@@ -603,16 +603,10 @@ export default function MapPage() {
       {/* 坐标浮窗挂在地图容器内，随容器定位在右上角 */}
       <MapCoordPanel coord={coord} />
 
-      {/* 绘制工具条：底部居中，作用于当前图层 */}
-      <MapToolbar
-        tool={tool}
-        onToolChange={changeTool}
-        count={activeLayer?.features.length ?? 0}
-        onClear={() => {
-          if (!activeLayerId) return;
-          actions.clearLayer(activeLayerId);
-        }}
-      />
+      {/* 绘制工具条：底部居中，只有选中了图层才出现 */}
+      {activeLayer ? (
+        <MapToolbar tool={tool} onToolChange={changeTool} />
+      ) : null}
 
       {tool ? (
         <p className="app-map-hint">{TOOL_HINT[tool]}</p>

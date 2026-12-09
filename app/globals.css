@@ -302,24 +302,6 @@ body {
   outline-offset: -2px;
 }
 
-/* 分隔线与工具条同高而不是占满，视觉上更轻 */
-.app-map-tool-divider.separator {
-  align-self: center;
-  height: 20px;
-  margin: 0 4px;
-}
-
-.app-map-clear.button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 2.25rem;
-  padding: 0 12px 0 10px;
-  border-radius: 0.5rem;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
 /* 操作提示：叠在工具条上方，绘制中才出现；不接手势，免得挡住地图 */
 .app-map-hint {
   position: absolute;
