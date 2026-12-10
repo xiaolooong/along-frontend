@@ -1,6 +1,7 @@
 import {
   clearLayerFeatures,
   createFeature as createFeatureApi,
+  createFeatures as createFeaturesApi,
   createLayer as createLayerApi,
   createSpace as createSpaceApi,
   deleteFeature as deleteFeatureApi,
@@ -76,6 +77,22 @@ export function createRemoteStore(): MapStore {
         name: feature.name,
         properties,
       });
+    },
+
+    createFeatures(layerId, features) {
+      return createFeaturesApi(
+        layerId,
+        features.map((feature) => ({
+          layerId,
+          feature,
+          name: feature.name,
+          properties: {
+            ...(feature.properties ?? {}),
+            ...(feature.color ? { color: feature.color } : {}),
+            ...(feature.visible === false ? { visible: false } : {}),
+          },
+        })),
+      );
     },
 
     async updateFeature(id, feature) {

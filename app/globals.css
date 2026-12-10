@@ -2764,3 +2764,362 @@ body {
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* ============================================================
+   要素导入弹窗 + 面板虚拟列表
+   ============================================================ */
+.app-feature-virtual {
+  width: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted) 30%, transparent) transparent;
+}
+
+.app-import-modal-container {
+  flex: none;
+  width: min(680px, calc(100vw - 32px));
+  max-width: none;
+  padding: 16px 0;
+}
+
+.app-import-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 16px 40px rgb(27 26 23 / 0.12);
+}
+
+.app-import-head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 0;
+}
+
+.app-import-title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.5;
+}
+
+.app-import-subtitle {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.app-import-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px 16px;
+}
+
+.app-import-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 20px;
+  border: 1px dashed color-mix(in oklab, var(--foreground) 22%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--surface) 55%, var(--background) 45%);
+  color: var(--muted);
+  text-align: center;
+  transition:
+    border-color 150ms var(--ease),
+    background-color 150ms var(--ease);
+}
+
+.app-import-drop.is-dragging,
+.app-import-drop:hover {
+  border-color: color-mix(in oklab, var(--accent) 55%, var(--border));
+  background: color-mix(in oklab, var(--accent) 4%, var(--surface));
+}
+
+.app-import-drop p {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.app-import-drop > span {
+  font-size: 12px;
+}
+
+.app-import-drop .button {
+  margin-top: 4px;
+}
+
+.app-import-select-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app-import-template {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+
+.app-import-template:hover {
+  text-decoration: underline;
+}
+
+.app-import-error {
+  margin: 10px 0 0;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.app-import-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius);
+  background: var(--background);
+}
+
+.app-import-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.app-import-stat strong {
+  color: var(--foreground);
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 18px;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.2;
+}
+
+.app-import-stat span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.app-import-section {
+  margin-top: 16px;
+}
+
+.app-import-section h3 {
+  margin: 0 0 6px;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: var(--font-weight-medium);
+}
+
+.app-import-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.app-import-section-head span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.app-import-layer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--separator);
+  border-radius: 8px;
+  background: var(--background);
+}
+
+.app-import-layer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+  font-size: 12px;
+}
+
+.app-import-layer-name {
+  overflow: hidden;
+  color: var(--foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-import-layer-meta {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.app-import-errors {
+  border: 1px solid var(--separator);
+  border-radius: 8px;
+  background: var(--background);
+}
+
+.app-import-error-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--separator);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.app-import-error-row > span {
+  flex: none;
+  color: var(--danger);
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.app-import-error-row p {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.app-import-ok {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app-import-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 16px;
+}
+
+.app-import-progress-wrap {
+  padding: 8px 0 0;
+}
+
+.app-import-progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app-import-progress {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--default);
+}
+
+.app-import-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 180ms var(--ease);
+}
+
+.app-import-hint {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.app-import-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--accent-ink);
+}
+
+.app-import-result p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app-import-failures {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.app-import-failure-row {
+  padding: 8px 10px;
+  border: 1px solid color-mix(in oklab, var(--danger) 24%, var(--separator));
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--danger) 4%, var(--surface));
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.app-import-failure-row > span {
+  margin-left: 8px;
+  color: var(--muted);
+}
+
+.app-import-failure-row p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .app-import-modal-container {
+    width: calc(100vw - 24px);
+  }
+
+  .app-import-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .app-import-select-foot {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+}

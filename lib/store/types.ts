@@ -62,6 +62,11 @@ export interface MapStore {
   clearLayer(id: string): Promise<void>;
 
   createFeature(layerId: string, feature: NewFeature): Promise<MapFeature>;
+  /** 批量新建要素；导入用，同一图层最多 500 条一批 */
+  createFeatures(
+    layerId: string,
+    features: NewFeature[],
+  ): Promise<MapFeature[]>;
   /** 改已存在要素的几何；kind 不变 */
   updateFeature(id: string, feature: NewFeature): Promise<void>;
   /** 只改要素名称，不动几何 */

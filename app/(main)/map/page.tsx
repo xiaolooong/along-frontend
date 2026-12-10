@@ -11,12 +11,19 @@ import MapSpacePanel, {
 } from "@/components/map/MapSpacePanel";
 import FeatureDialog from "@/components/map/FeatureDialog";
 import DistrictPickerDialog from "@/components/map/DistrictPickerDialog";
+import ImportFeaturesDialog from "@/components/map/ImportFeaturesDialog";
 import { useAuth } from "@/lib/hooks/use-auth";
 import {
   loadDistrictBoundary,
   type DistrictSummary,
 } from "@/lib/amap/district";
 import { resolveStore } from "@/lib/store";
+import { commitImport } from "@/lib/import/commit";
+import type {
+  ImportCommitResult,
+  ImportProgress,
+  ParsedImport,
+} from "@/lib/import/types";
 import {
   GUEST_FEATURE_LIMIT,
   GUEST_LAYER_LIMIT,
@@ -72,6 +79,8 @@ export default function MapPage() {
   const [nameTarget, setNameTarget] = useState<NameTarget | null>(null);
   // 行政区选择弹窗
   const [districtOpen, setDistrictOpen] = useState(false);
+  // 要素 Excel 导入弹窗
+  const [importOpen, setImportOpen] = useState(false);
   // 导入行政区后的一次性定位；spaceId 用于切空间时自动让位给空间视野
   const [mapFocus, setMapFocus] = useState<{
     key: string;
@@ -274,6 +283,19 @@ export default function MapPage() {
     showMessage("warning", `登录后才能继续新增${what}`);
   };
 
+  /** 要素导入入口：必须是真实远程仓储，且已选中空间 */
+  const openImport = () => {
+    if (!session || store?.mode !== "remote") {
+      showMessage("warning", "登录后才能导入要素");
+      return;
+    }
+    if (!activeSpace) {
+      setNotice("先选择或新建地图空间");
+      return;
+    }
+    setImportOpen(true);
+  };
+
   /** 工具切换的前置校验：必须有当前图层、可见，且没到游客要素上限 */
   const changeTool = (next: DrawTool) => {
     if (!next) {
@@ -357,6 +379,76 @@ export default function MapPage() {
     }
   };
 
+  /** 写入导入结果后，把新图层 / 要素合并进当前空间，并定位到新增范围 */
+  const importFeatures = async (
+    parsed: ParsedImport,
+    onProgress: (progress: ImportProgress) => void,
+    shouldStop: () => boolean,
+  ): Promise<ImportCommitResult> => {
+    if (!store || store.mode !== "remote") {
+      throw new Error("导入仅支持登录后使用");
+    }
+    if (!activeSpace) throw new Error("请先选择地图空间");
+
+    const targetSpace = activeSpace;
+    const result = await commitImport({
+      store,
+      space: targetSpace,
+      parsed,
+      onProgress,
+      shouldStop,
+    });
+
+    const existingById = new Map(
+      result.layers
+        .filter((item) => !item.isNew)
+        .map((item) => [item.layer.id, item]),
+    );
+    const newLayers = result.layers
+      .filter((item) => item.isNew)
+      .map((item) => ({ ...item.layer, features: item.features }));
+
+    setSpaces((prev) =>
+      prev.map((space) => {
+        if (space.id !== targetSpace.id) return space;
+        const layers = space.layers.map((layer) => {
+          const imported = existingById.get(layer.id);
+          return imported
+            ? { ...layer, features: [...layer.features, ...imported.features] }
+            : layer;
+        });
+        return { ...space, layers: [...layers, ...newLayers] };
+      }),
+    );
+
+    const firstLayer = result.layers[0]?.layer;
+    const firstFeature = result.layers.flatMap((item) => item.features)[0];
+    if (firstLayer) {
+      setActiveSpaceId(targetSpace.id);
+      setActiveLayerId(firstLayer.id);
+    }
+    if (firstFeature) setSelectedFeatureId(firstFeature.id);
+    setTool(null);
+
+    const bounds = boundsOfPoints(
+      result.layers.flatMap((item) =>
+        item.features.flatMap((feature) => featurePoints(feature)),
+      ),
+    );
+    if (bounds) {
+      setMapFocus({
+        key: `import:${Date.now()}`,
+        bounds,
+        spaceId: targetSpace.id,
+      });
+    }
+
+    if (result.failures.length === 0 && !result.stopped) {
+      showMessage("success", `导入完成：新增 ${result.written} 个要素`);
+    }
+    return result;
+  };
+
   const actions: MapSpaceActions = {
     selectSpace: (id) => {
       if (id === activeSpaceId) return;
@@ -433,6 +525,8 @@ export default function MapPage() {
         setSelectedFeatureId((prev) => (prev === id ? null : prev));
       });
     },
+
+    importFeatures: openImport,
 
     createSpace: (name) => {
       if (!store) return;
@@ -717,6 +811,13 @@ export default function MapPage() {
         open={districtOpen}
         onClose={() => setDistrictOpen(false)}
         onPick={pickDistrict}
+      />
+
+      <ImportFeaturesDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        space={activeSpace}
+        onImport={importFeatures}
       />
     </div>
   );

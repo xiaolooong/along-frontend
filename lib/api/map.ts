@@ -399,6 +399,32 @@ export async function createFeature(
   return toRequiredFeature(feature);
 }
 
+/** 批量新建要素：同一图层、最多 500 条，由后端按数组顺序分配 sort */
+export async function createFeatures(
+  layerId: string,
+  payloads: CreateFeaturePayload[],
+  options?: RequestOptions,
+): Promise<MapFeature[]> {
+  const items = payloads.map((payload) => {
+    const { kind, geom } = toApiGeom(payload.feature);
+    return {
+      kind,
+      geom,
+      name: payload.name ?? payload.feature.name,
+      properties: payload.properties ?? payload.feature.properties,
+    };
+  });
+  const features = await request.post<ApiFeature[]>(
+    "/map/features/batch",
+    {
+      layerId: toApiId(layerId, "图层"),
+      items,
+    },
+    options,
+  );
+  return features.map(toRequiredFeature);
+}
+
 export async function updateFeature(
   id: string,
   payload: UpdateFeaturePayload,

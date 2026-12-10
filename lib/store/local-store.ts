@@ -337,6 +337,11 @@ export function createLocalStore(): MapStore {
       });
     },
 
+    async createFeatures() {
+      // 要素导入只对登录用户开放；游客入口会在页面层直接拦住。
+      throw new Error("要素导入仅支持登录后使用");
+    },
+
     async updateFeature(id, feature) {
       mutate((snapshot) => {
         const { layer, index } = findFeature(snapshot, id);

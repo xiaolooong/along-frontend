@@ -15,6 +15,7 @@ import {
   CircleDot,
   Eye,
   EyeOff,
+  FileUp,
   Layers,
   LandPlot,
   Map as MapIcon,
@@ -30,6 +31,7 @@ import {
   type MapFeature,
 } from "@/types/map-feature";
 import CreateSpaceDialog from "@/components/map/CreateSpaceDialog";
+import VirtualList from "@/components/map/VirtualList";
 
 /** 图标尺寸由这里统一给；这些按钮不是 HeroUI Button，不会被它的 svg 规则覆盖 */
 const ICON = { strokeWidth: 1.75 } as const;
@@ -52,6 +54,8 @@ export type MapSpaceActions = {
   toggleFeature: (id: string) => void;
   renameFeature: (id: string) => void;
   deleteFeature: (id: string) => void;
+  /** 打开要素导入弹窗 */
+  importFeatures: () => void;
 };
 
 type MapSpacePanelProps = {
@@ -195,6 +199,16 @@ export default function MapSpacePanel({
       <div className="app-space-head">
         <h2 className="app-space-title">地图空间</h2>
         <div className="app-space-head-actions">
+          <Button
+            isIconOnly
+            variant="ghost"
+            size="sm"
+            className="app-space-add"
+            aria-label="导入要素"
+            onPress={actions.importFeatures}
+          >
+            <FileUp size={16} {...ICON} aria-hidden />
+          </Button>
           <Button
             isIconOnly
             variant="ghost"
@@ -462,90 +476,30 @@ export default function MapSpacePanel({
 
                         {layerOpen && layer.features.length > 0 ? (
                           <div className="app-feature-list">
-                            {layer.features.map((feature, index) => {
-                              const selected =
-                                feature.id === selectedFeatureId;
-                              const hidden = feature.visible === false;
-                              const label = featureDisplayName(feature, index);
-                              const featureColor = feature.color ?? layer.color;
-                              return (
-                                <div
-                                  key={feature.id}
-                                  className={`app-feature-row${
-                                    selected ? " is-selected" : ""
-                                  }${hidden ? " is-hidden" : ""}`}
-                                  role="button"
-                                  tabIndex={0}
-                                  data-feature-id={feature.id}
-                                  title={label}
-                                  aria-pressed={selected}
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    actions.selectFeature(feature.id);
-                                  }}
-                                  onKeyDown={(event) => {
-                                    if (
-                                      event.key !== "Enter" &&
-                                      event.key !== " "
+                            <VirtualList
+                              items={layer.features}
+                              itemHeight={29}
+                              height={Math.min(layer.features.length * 29, 420)}
+                              className="app-feature-virtual"
+                              getKey={(feature) => feature.id}
+                              scrollToIndex={
+                                selectedFeatureId
+                                  ? layer.features.findIndex(
+                                      (feature) =>
+                                        feature.id === selectedFeatureId,
                                     )
-                                      return;
-                                    event.preventDefault();
-                                    actions.selectFeature(feature.id);
-                                  }}
-                                >
-                                  <span
-                                    className="app-feature-icon"
-                                    style={{ color: featureColor }}
-                                  >
-                                    <FeatureIcon feature={feature} />
-                                  </span>
-                                  <span className="app-feature-name">
-                                    {label}
-                                  </span>
-                                  <button
-                                    className="app-feature-eye"
-                                    type="button"
-                                    aria-label={
-                                      hidden ? "显示要素" : "隐藏要素"
-                                    }
-                                    title={
-                                      hidden ? "显示该要素" : "隐藏该要素"
-                                    }
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      actions.toggleFeature(feature.id);
-                                    }}
-                                    onKeyDown={(event) =>
-                                      event.stopPropagation()
-                                    }
-                                  >
-                                    {hidden ? (
-                                      <EyeOff size={14} {...ICON} aria-hidden />
-                                    ) : (
-                                      <Eye size={14} {...ICON} aria-hidden />
-                                    )}
-                                  </button>
-                                  <RowMenu
-                                    label="要素操作"
-                                    items={[
-                                      {
-                                        id: "rename",
-                                        label: "修改",
-                                        run: () =>
-                                          actions.renameFeature(feature.id),
-                                      },
-                                      {
-                                        id: "delete",
-                                        label: "删除",
-                                        danger: true,
-                                        run: () =>
-                                          actions.deleteFeature(feature.id),
-                                      },
-                                    ]}
-                                  />
-                                </div>
-                              );
-                            })}
+                                  : null
+                              }
+                              renderItem={(feature, index) => (
+                                <FeatureRow
+                                  feature={feature}
+                                  index={index}
+                                  layerColor={layer.color}
+                                  selected={feature.id === selectedFeatureId}
+                                  actions={actions}
+                                />
+                              )}
+                            />
                           </div>
                         ) : null}
                       </Fragment>
@@ -590,6 +544,85 @@ function FeatureIcon({ feature }: { feature: MapFeature }) {
   if (feature.kind === "point") return <CircleDot {...props} />;
   if (feature.kind === "line") return <Spline {...props} />;
   return <Pentagon {...props} />;
+}
+
+/** 单行要素；虚拟列表与普通列表共用 */
+function FeatureRow({
+  feature,
+  index,
+  layerColor,
+  selected,
+  actions,
+}: {
+  feature: MapFeature;
+  index: number;
+  layerColor: string;
+  selected: boolean;
+  actions: MapSpaceActions;
+}) {
+  const hidden = feature.visible === false;
+  const label = featureDisplayName(feature, index);
+  const featureColor = feature.color ?? layerColor;
+
+  return (
+    <div
+      className={`app-feature-row${selected ? " is-selected" : ""}${
+        hidden ? " is-hidden" : ""
+      }`}
+      role="button"
+      tabIndex={0}
+      data-feature-id={feature.id}
+      title={label}
+      aria-pressed={selected}
+      onClick={(event) => {
+        event.stopPropagation();
+        actions.selectFeature(feature.id);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        actions.selectFeature(feature.id);
+      }}
+    >
+      <span className="app-feature-icon" style={{ color: featureColor }}>
+        <FeatureIcon feature={feature} />
+      </span>
+      <span className="app-feature-name">{label}</span>
+      <button
+        className="app-feature-eye"
+        type="button"
+        aria-label={hidden ? "显示要素" : "隐藏要素"}
+        title={hidden ? "显示该要素" : "隐藏该要素"}
+        onClick={(event) => {
+          event.stopPropagation();
+          actions.toggleFeature(feature.id);
+        }}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        {hidden ? (
+          <EyeOff size={14} {...ICON} aria-hidden />
+        ) : (
+          <Eye size={14} {...ICON} aria-hidden />
+        )}
+      </button>
+      <RowMenu
+        label="要素操作"
+        items={[
+          {
+            id: "rename",
+            label: "修改",
+            run: () => actions.renameFeature(feature.id),
+          },
+          {
+            id: "delete",
+            label: "删除",
+            danger: true,
+            run: () => actions.deleteFeature(feature.id),
+          },
+        ]}
+      />
+    </div>
+  );
 }
 
 /** 行尾的「…」菜单：HeroUI Dropdown，复用顶栏下拉的浮层样式 */
