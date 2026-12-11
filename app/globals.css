@@ -226,8 +226,7 @@ body {
    pointer-events: none 让拖拽穿透，浮窗不抢地图的手势 */
 .app-coord-panel.card {
   position: absolute;
-  /* 上面是底图主题按钮（28 高 + 8 间距），这里下移避让 */
-  top: 52px;
+  top: 16px;
   right: 16px;
   z-index: 20;
   flex-direction: row;
@@ -1383,7 +1382,8 @@ body {
 .app-map-shot {
   position: absolute;
   right: 16px;
-  bottom: 16px;
+  /* 右下角让给底图按钮（28 高 + 8 间距），导出钮叠在它上方 */
+  bottom: 52px;
   z-index: 30;
   display: inline-flex;
   align-items: center;
@@ -1401,7 +1401,7 @@ body {
 }
 
 .app-map-shot:hover:not(:disabled) {
-  background: var(--default-soft);
+  background: color-mix(in oklab, var(--foreground) 4%, var(--surface));
   border-color: var(--separator);
 }
 
@@ -1426,10 +1426,10 @@ body {
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 640px) {
   .app-map-shot {
-    right: 12px;
-    bottom: 12px;
+    right: 8px;
+    bottom: 44px;
   }
 }
 
@@ -2101,10 +2101,10 @@ body {
 /* ---- 底图主题选择器 ---- */
 
 .app-theme {
-  /* 挂在 .map-canvas 里，地图右上角 */
+  /* 挂在 .map-canvas 里，地图右下角 */
   position: absolute;
-  top: 16px;
   right: 16px;
+  bottom: 16px;
   z-index: 22;
 }
 
@@ -2124,8 +2124,17 @@ body {
   transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
 }
 
-.app-theme-trigger:hover {
-  background: var(--default-soft);
+/* 反馈色一律叠在 --surface 上，不能用 --default-soft：
+   那是 3% 黑 + 全透明，点下去按钮会变成透出地图的“空壳” */
+.app-theme-trigger:hover,
+.app-theme-trigger[data-hovered="true"] {
+  background: color-mix(in oklab, var(--foreground) 4%, var(--surface));
+}
+
+.app-theme-trigger:active,
+.app-theme-trigger[data-pressed="true"],
+.app-theme-trigger[aria-expanded="true"] {
+  background: color-mix(in oklab, var(--foreground) 7%, var(--surface));
 }
 
 .app-theme-trigger:focus-visible {
@@ -2181,8 +2190,8 @@ body {
 
 @media (max-width: 640px) {
   .app-theme {
-    top: 8px;
     right: 8px;
+    bottom: 8px;
   }
 
   .app-theme-name {
@@ -2191,11 +2200,6 @@ body {
 
   .app-theme-trigger {
     padding: 0 8px;
-  }
-
-  .app-coord-panel.card {
-    top: 44px;
-    right: 8px;
   }
 }
 

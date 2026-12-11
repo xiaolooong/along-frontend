@@ -238,7 +238,7 @@ export default function HeatmapPage() {
       ramp={ramp}
     />
 
-    {/* 底图主题：地图右上角 */}
+    {/* 底图主题：地图右下角 */}
     <MapThemePicker />
 
     {!panelOpen || panelClosing ? (

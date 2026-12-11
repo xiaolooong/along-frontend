@@ -774,7 +774,7 @@ export default function MapPage() {
         </div>
       ) : null}
 
-      {/* 底图主题：地图右上角，与坐标浮窗上下排列 */}
+      {/* 底图主题：地图右下角 */}
       <MapThemePicker />
 
       {/* 坐标浮窗挂在地图容器内，随容器定位在右上角 */}
