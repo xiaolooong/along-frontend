@@ -999,89 +999,13 @@ body {
 }
 
 /* ============================================================
-   请求提示 Toast：顶部居中
-   和地图底部那条 .app-map-hint 不是一回事：这里只报接口错误，
-   白底卡片 + 轻阴影，压在顶栏之下、图层面板之上
+   HeroUI Toast：顶部居中
+   Toast.Provider 只在 layout 挂一份；队列、关闭按钮、动画都由 HeroUI 负责，
+   这里只把区域压到顶栏之下，宽度由 Provider 的 width 控制
    ============================================================ */
-.app-toast-host {
-  position: fixed;
-  top: calc(var(--navbar-height) + 12px);
-  left: 50%;
+.app-toast-region {
+  top: calc(var(--navbar-height) + 12px) !important;
   z-index: 60;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: max-content;
-  max-width: min(92vw, 420px);
-  transform: translateX(-50%);
-  /* 容器不吃事件，只有提示条本身可点（点一下关闭） */
-  pointer-events: none;
-}
-
-.app-toast {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: 0 8px 24px oklch(0 0 0 / 0.08);
-  color: var(--foreground);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  pointer-events: auto;
-  cursor: var(--cursor-interactive);
-  animation: app-toast-in 0.16s var(--ease);
-}
-
-.app-toast-icon {
-  flex: none;
-  margin-top: 2px;
-  color: var(--muted);
-}
-.app-toast--success .app-toast-icon {
-  color: var(--success);
-}
-.app-toast--warning .app-toast-icon {
-  color: var(--warning);
-}
-.app-toast--error .app-toast-icon {
-  color: var(--danger);
-}
-
-.app-toast-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.app-toast-content {
-  font-weight: var(--font-weight-medium);
-}
-
-.app-toast-desc {
-  color: var(--muted);
-  font-size: 0.75rem;
-  word-break: break-word;
-}
-
-@keyframes app-toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-toast {
-    animation: none;
-  }
 }
 
 /* ============================================================

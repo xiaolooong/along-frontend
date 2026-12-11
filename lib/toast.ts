@@ -1,20 +1,8 @@
-/**
- * 全站提示总线。
- *
- * 为什么不用现成的 toast 库：用户端只依赖 HeroUI，而 @heroui/react 3.2.5
- * 没有导出 toast 组件；为一个错误提示再装一个库不划算。
- * 这里用「模块级订阅 + 一个挂载在 layout 的 ToastHost」实现，
- * 好处是 lib/request.ts 这类非组件代码也能直接弹提示。
- */
+"use client";
+
+import { toast } from "@heroui/react/toast";
 
 export type ToastKind = "success" | "info" | "warning" | "error";
-
-export interface ToastItem {
-  id: number;
-  kind: ToastKind;
-  content: string;
-  description?: string;
-}
 
 /** 停留时长：错误多留两秒，让人能读完 */
 const DURATION: Record<ToastKind, number> = {
@@ -24,69 +12,45 @@ const DURATION: Record<ToastKind, number> = {
   error: 5000,
 };
 
-type Listener = (items: ToastItem[]) => void;
-
-const listeners = new Set<Listener>();
-const timers = new Map<number, ReturnType<typeof setTimeout>>();
-
-/** 快照必须是稳定引用：useSyncExternalStore 每帧会比较它，变了才重渲染 */
-let items: ToastItem[] = [];
-let seq = 0;
-
-function emit() {
-  for (const listener of listeners) listener(items);
-}
-
-/** 读取当前提示列表（给 useSyncExternalStore 当 getSnapshot 用） */
-export function getToasts(): ToastItem[] {
-  return items;
-}
-
-/** 订阅变化；返回取消订阅函数。挂载时立刻回调一次当前快照 */
-export function subscribeToast(listener: Listener): () => void {
-  listeners.add(listener);
-  listener(items);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-/** 关掉某条提示，同时清掉它的定时器 */
-export function dismissToast(id: number) {
-  const timer = timers.get(id);
-  if (timer) {
-    clearTimeout(timer);
-    timers.delete(id);
-  }
-  const next = items.filter((item) => item.id !== id);
-  if (next.length === items.length) return;
-  items = next;
-  emit();
-}
+/**
+ * 同文案去重表：key = kind + content，value = HeroUI toast key。
+ * HeroUI 队列本身不去重，这里补上原来的行为：连点同一个操作只留最新一条。
+ */
+const active = new Map<string, string>();
 
 /**
- * 统一提示入口。
+ * 全站提示入口：底层使用 `@heroui/react/toast`。
  *
- * 与 along-manage-frontend 的 showMessage(kind, content, description) 同签名，
- * 两个前端的调用写法保持一致。
+ * 保留 `showMessage(kind, content, description)` 这个跨模块签名，
+ * 让 `lib/request.ts` 等非组件代码和现有调用点不用改；
+ * 真正的渲染、队列、关闭按钮、出入场动画都交给 HeroUI Toast。
  */
 export function showMessage(
   kind: ToastKind,
   content: string,
   description?: string,
-): number {
-  // 同文案只留最新一条：连点新增、反复点同一个工具时不会堆一摞一样的提示
-  const duplicate = items.find(
-    (item) => item.kind === kind && item.content === content,
-  );
-  if (duplicate) dismissToast(duplicate.id);
+): string {
+  const key = `${kind}\u0000${content}`;
+  const previous = active.get(key);
+  if (previous) toast.close(previous);
 
-  const id = ++seq;
-  items = [...items, { id, kind, content, description }];
-  emit();
-  timers.set(
-    id,
-    setTimeout(() => dismissToast(id), DURATION[kind]),
-  );
+  const method =
+    kind === "error"
+      ? toast.danger
+      : kind === "success"
+        ? toast.success
+        : kind === "warning"
+          ? toast.warning
+          : toast.info;
+
+  let id = "";
+  id = method(content, {
+    description,
+    timeout: DURATION[kind],
+    onClose: () => {
+      if (active.get(key) === id) active.delete(key);
+    },
+  });
+  active.set(key, id);
   return id;
 }

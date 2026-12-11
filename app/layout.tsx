@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ToastHost } from "@/components/ui/ToastHost";
+import { AppToastProvider } from "@/components/ui/AppToastProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,8 +12,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="zh-CN" className="h-full">
       <body className="min-h-full antialiased">
         {children}
-        {/* 全站提示只在 layout 挂一份；lib/request.ts 通过事件总线往里推 */}
-        <ToastHost />
+        {/* HeroUI Toast 只在 layout 挂一份；业务通过 lib/toast.ts 的 showMessage 推送 */}
+        <AppToastProvider />
       </body>
     </html>
   );
